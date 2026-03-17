@@ -1,0 +1,193 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Sales Order #{{ sales_order.DocNum }}{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <!-- Page Header -->
+  <div class="content-header" style="background: linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%); padding:18px 24px; margin-bottom:0;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Sales Module</small>
+          <h4 class="m-0 text-white fw-bold">Sales Order &nbsp;<span style="opacity:.7">#{{ sales_order.DocNum }}</span></h4>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="/orders" class="btn btn-sm btn-outline-light"><i class="bi bi-list-ul me-1"></i>All Orders</a>
+          <a href="/orders/first" class="btn btn-sm btn-outline-light"><i class="bi bi-skip-backward-fill"></i></a>
+          <a href="/orders/{{ sales_order.DocEntry }}/prev" class="btn btn-sm btn-light {% if not sales_order.DocEntry %}disabled{% endif %}"><i class="bi bi-chevron-left"></i> Prev</a>
+          <a href="/orders/{{ sales_order.DocEntry }}/next" class="btn btn-sm btn-primary {% if not sales_order.DocEntry %}disabled{% endif %}">Next <i class="bi bi-chevron-right"></i></a>
+          <a href="/orders/last" class="btn btn-sm btn-outline-light"><i class="bi bi-skip-forward-fill"></i></a>
+          <a href="/reports/sales-order/{{ sales_order.DocEntry }}/pdf" target="_blank" class="btn btn-sm btn-warning text-dark fw-semibold"><i class="bi bi-printer-fill me-1"></i>Print</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-0">
+    <div class="container-fluid pt-3">
+
+      <!-- Status Badge Row -->
+      <div class="d-flex gap-2 mb-3 flex-wrap">
+        {% set status = sales_order.DocStatus | default('Open') %}
+        {% if status == 'O' or status == 'Open' %}
+          <span class="badge bg-success fs-6 px-3 py-2"><i class="bi bi-check-circle me-1"></i>Open</span>
+        {% elif status == 'C' or status == 'Closed' %}
+          <span class="badge bg-secondary fs-6 px-3 py-2"><i class="bi bi-lock me-1"></i>Closed</span>
+        {% else %}
+          <span class="badge bg-warning text-dark fs-6 px-3 py-2">{{ status }}</span>
+        {% endif %}
+        <span class="badge bg-info fs-6 px-3 py-2"><i class="bi bi-hash me-1"></i>DocEntry: {{ sales_order.DocEntry }}</span>
+      </div>
+
+      <div class="row g-3">
+
+        <!-- LEFT: Document Info -->
+        <div class="col-lg-8">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-file-earmark-text text-primary fs-5"></i>
+              <span class="fw-semibold">Document Information</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Code</label>
+                  <div class="fw-semibold">{{ sales_order.CardCode | default('—') }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Name</label>
+                  <div class="fw-semibold">{{ sales_order.CardName | default('—') }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Posting Date</label>
+                  <div>{{ sales_order.DocDate | date_format }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Delivery Date</label>
+                  <div>{{ sales_order.DocDueDate | date_format }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">TIN</label>
+                  <div>{{ sales_order.LicTradNum | default('N/A', true) }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Sales Person</label>
+                  <div>{{ sales_order.SalesPersonCode | default('—') }}</div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label text-muted small mb-1">Ship-To Address</label>
+                  <div>{{ sales_order.Address | default('N/A', true) }}</div>
+                </div>
+                {% if sales_order.Comments %}
+                <div class="col-12">
+                  <label class="form-label text-muted small mb-1">Remarks</label>
+                  <div class="p-2 bg-light rounded small">{{ sales_order.Comments }}</div>
+                </div>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- RIGHT: Totals + Links -->
+        <div class="col-lg-4">
+          <div class="card shadow-sm border-0 mb-3" style="background:linear-gradient(135deg,#1e3a5f,#1d4ed8);">
+            <div class="card-body text-white">
+              <div class="small text-white-50 mb-1">Document Total</div>
+              <div class="fs-3 fw-bold">{{ sales_order.DocTotal | currency }}</div>
+              {% if sales_order.VatSum %}
+              <div class="small text-white-50 mt-2">VAT: {{ sales_order.VatSum | currency }}</div>
+              {% endif %}
+            </div>
+          </div>
+
+          <!-- Document Chain Links -->
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom py-2">
+              <span class="fw-semibold small"><i class="bi bi-diagram-3 me-1 text-primary"></i>Document Chain</span>
+            </div>
+            <div class="card-body p-2">
+              <a href="/chain/{{ sales_order.DocEntry }}" class="btn btn-outline-primary btn-sm w-100 mb-2 text-start">
+                <i class="bi bi-arrow-right-circle me-2"></i>View Full Chain
+              </a>
+              <div class="list-group list-group-flush small">
+                <div class="list-group-item px-0 py-1 border-0 text-muted d-flex align-items-center gap-2">
+                  <i class="bi bi-circle-fill text-success" style="font-size:7px"></i> Sales Order
+                  <span class="ms-auto badge bg-light text-dark">#{{ sales_order.DocNum }}</span>
+                </div>
+                <div class="list-group-item px-0 py-1 border-0 text-muted d-flex align-items-center gap-2">
+                  <i class="bi bi-circle text-secondary" style="font-size:7px"></i> Pick List
+                </div>
+                <div class="list-group-item px-0 py-1 border-0 text-muted d-flex align-items-center gap-2">
+                  <i class="bi bi-circle text-secondary" style="font-size:7px"></i> Delivery Note
+                </div>
+                <div class="list-group-item px-0 py-1 border-0 text-muted d-flex align-items-center gap-2">
+                  <i class="bi bi-circle text-secondary" style="font-size:7px"></i> A/R Invoice
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Document Lines Table -->
+        <div class="col-12">
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-table text-primary fs-5"></i>
+              <span class="fw-semibold">Document Lines</span>
+              <span class="badge bg-light text-dark ms-auto">{{ sales_order.get('DocumentLines', []) | length }} item(s)</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover mb-0" id="itemsTable">
+                  <thead style="background:#f8f9fa;">
+                    <tr>
+                      <th class="ps-3">#</th>
+                      <th>Item Code</th>
+                      <th>Description</th>
+                      <th class="text-end">Qty</th>
+                      <th class="text-end">Unit Price</th>
+                      <th>Warehouse</th>
+                      <th class="text-end pe-3">Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for d in sales_order.get('DocumentLines', []) %}
+                    <tr>
+                      <td class="ps-3 text-muted">{{ d.LineNum }}</td>
+                      <td><span class="badge bg-light text-dark border">{{ d.ItemCode }}</span></td>
+                      <td>{{ d.ItemDescription }}</td>
+                      <td class="text-end fw-semibold">{{ d.Quantity }}</td>
+                      <td class="text-end">{{ d.Price | currency }}</td>
+                      <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ d.WarehouseCode }}</span></td>
+                      <td class="text-end pe-3 fw-semibold text-primary">{{ (d.Quantity * d.Price) | currency }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                  <tfoot>
+                    <tr style="background:#f0f4ff;">
+                      <td colspan="6" class="text-end fw-bold ps-3">TOTAL</td>
+                      <td class="text-end pe-3 fw-bold text-primary fs-6">{{ sales_order.DocTotal | currency }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </section>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#itemsTable').DataTable({ paging: false, searching: false, info: false });
+  });
+</script>
+{% endblock %}

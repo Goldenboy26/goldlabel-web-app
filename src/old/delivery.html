@@ -1,0 +1,82 @@
+{% extends 'layout/layout.html' %}
+{% block content %}
+
+<!--begin::Content Wrapper-->
+<div class="content-wrapper">
+  <!--begin::Content Header-->
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6">
+          <h3 class="m-0">Delivery #: ({{ delivery.DocNum }})</h3>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!--end::Content Header-->
+
+  <a class="btn btn-secondary" href="/deliveries/prev/{{delivery.DocEntry}}">Prev</a>
+  <a class="btn btn-primary" href="/deliveries/next/{{delivery.DocEntry}}">Next</a>
+
+
+  <!--begin::Main Content-->
+  <section class="content">
+    <div class="container-fluid">
+     <p> id: {{ delivery.DocEntry }}</p>
+     <p> Customer Code: {{ delivery.CardCode }}</p>
+     <p> Customer Name: {{ delivery.CardName }}</p>
+
+     <p> Posting Date: {{ delivery.DocDate | date_format }}</p>
+
+     <p> Delivery Date: {{ delivery.DocDueDate | date_format }}</p>
+
+     <p> Address: {{ delivery.Address | default('N/A', true) }}</p>
+
+     <p> TIN: {{ delivery.LicTradNum | default('N/A', true) }}</p>
+
+       <table class="table table-bordered table-striped" id="itemsTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Posting Date</th>
+                <th>Delivery Date</th>
+                <th>Customer Name</th>
+                <th>Customer Code</th>
+                <th>Tr #</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="pagesTableBody">
+           {% for d in delivery.get('DocumentLines', []) %}
+              <tr>
+                <td>{{ d.LineNum }}</td>
+                <td>{{ d.ItemCode }}</td>
+                <td>{{ d.ItemDescription }}</td>
+                <td>{{ d.Quantity }}</td>
+                <td>{{ d.Price }}</td>
+                <td>{{ d.WarehouseCode }}</td>
+                <td>{{ d.PickListIdNumber }}</td>
+              </tr>
+          {% endfor %}
+            </tbody>
+          </table>
+
+     <p> SlpCode: {{ delivery.SalesPersonCode }}</p>
+
+     <p> Total: {{ delivery.DocTotal | currency }}</p>
+
+    </div>
+  </section>
+  <!--end::Main Content-->
+</div>
+<!--end::Content Wrapper-->
+
+{%block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#itemsTable').DataTable();
+  });
+
+</script>
+{% endblock %}
+{% endblock %}

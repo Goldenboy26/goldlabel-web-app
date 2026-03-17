@@ -1,0 +1,383 @@
+{% extends './layout/layout.html' %}
+
+{% block content %}
+<!--begin::App Main-->
+<main class="app-main">
+  <!--begin::App Content Header-->
+  <div class="app-content-header">
+    <!--begin::Container-->
+    <div class="container-fluid">
+      <!--begin::Row-->
+      <div class="row">
+        <div class="col-sm-6">
+          <h3 class="mb-0">User Management</h3>
+        </div>
+        <div class="col-sm-6">
+          <ol class="breadcrumb float-sm-end">
+            <li class="breadcrumb-item"><a href="/dashboard">Home</a></li>
+            <li class="breadcrumb-item active" aria-current="page">User Management</li>
+          </ol>
+        </div>
+      </div>
+      <!--end::Row-->
+    </div>
+    <!--end::Container-->
+  </div>
+  <!--end::App Content Header-->
+
+  <!--begin::App Content-->
+  <div class="app-content">
+    <!--begin::Container-->
+    <div class="container-fluid">
+      <div class="row">
+
+        <div class="col-md-12">
+          <div class="card-header">
+            <h3 class="card-title">Register User</h3>
+            <div class="col-md-12 text-end">
+              <button class="btn btn-sm btn-primary" onclick="createNewUser()">
+                <i class="fas fa-edit"></i> Create New User
+              </button>
+            </div>
+          </div>
+          <div class="card-body">
+            <table class="table table-bordered table-striped" id="userTable">
+              <thead>
+                <tr>
+                  <th>User</th>
+                  <th>Role</th>
+                  <th>Accessible Pages</th>
+                  <th>Is Active</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for user in users %}
+                <tr>
+                  <td>
+                    <strong>{{ user.username }}</strong><br />
+                    <small>{{ user.email }}</small>
+                  </td>
+                  <td>
+                    <span class="badge bg-info">{{ user.role }}</span>
+                  </td>
+                  <td>
+                    {% set user_id_str = user.id | string %}
+                    {% if user_id_str in user_accessible_pages %}
+                    {% for p in user_accessible_pages[user_id_str] %}
+                    <span class="badge bg-info">{{ p }}</span>
+                    {% endfor %}
+                    {% else %}
+                    <span class="text-muted">No pages assigned</span>
+                    {% endif %}
+                  </td>
+                  <td>
+                    <span class="badge {% if user.is_active %} bg-info {% else %} bg-danger {% endif %}">
+                      {% if user.is_active %}
+                      Active
+                      {% else %}
+                      Inactive
+                      {% endif %}
+                    </span>
+                  </td>
+                  <td>
+                    <button class="btn btn-sm btn-primary"
+                      onclick="editUserPermissions({{ user.id }}, '{{ user.username }}')">
+                      <i class="fas fa-edit"></i> Edit Permissions
+                    </button>
+
+                    <button class="btn btn-sm btn-{{ 'danger' if user.is_active else 'primary' }}"
+                      onclick="setAccountStatus({{user.id}}, '{{user.is_active|lower}}')">
+                      <i class="fas fa-edit"></i> Set To {{ 'Inactive' if user.is_active else 'Active' }}
+                    </button>
+
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <!--end::Container-->
+    </div>
+  </div>
+
+  <!--end::App Content-->
+</main>
+<!--end::App Main-->
+
+
+<div class="modal fade" id="createNewUser" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          Create New User
+        </h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <form id="register">
+        <div class="modal-body">
+          <p id="statusMessage"></p>
+          <!-- Username Field -->
+          <div class="form-floating mb-3">
+            <input type="text" class="form-control" id="username" name="username" placeholder="Username" required>
+            <label for="username">Username</label>
+          </div>
+
+          <!-- Email Field -->
+          <div class="form-floating mb-3">
+            <input type="email" class="form-control" id="email" name="email" placeholder="name@example.com" required>
+            <label for="email">Email address</label>
+          </div>
+
+          <!-- Password Field -->
+          <div class="form-floating mb-3">
+            <input type="password" class="form-control" id="password" name="password" placeholder="Password" required>
+            <label for="password">Password</label>
+          </div>
+
+          <!-- Confirm Password Field -->
+          <div class="form-floating mb-3">
+            <input type="password" class="form-control" id="confirm_password" name="confirm_password"
+              placeholder="Confirm Password" required>
+            <label for="confirm_password">Confirm Password</label>
+          </div>
+
+          <!-- Active Status (Switch) -->
+          <div class="form-check form-switch mb-3">
+            <input class="form-check-input" type="checkbox" id="active" name="active" checked>
+            <label class="form-check-label" for="active">Active User</label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+            Cancel
+          </button>
+          <button class="btn btn-primary" id="registerBtn" type="submit">Create</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- Confirmation Modal -->
+<div class="modal fade" id="confirmSetAccountStatusModal" tabindex="-1" aria-labelledby="confirmSetAccountStatusModal"
+  aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <form id="confirmSetAccountStatus" class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="confirmSetAccountStatusModal">Confirm Action</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+      </div>
+      <div class="modal-body text-center p-4">
+        <input type="hidden" id="setAccountStatusId" name="accountStatusId" />
+        <input type="hidden" id="accountStatus" name="accountStatus" />
+        <i class="fas fa-exclamation-triangle fa-3x text-warning mb-3"></i>
+        <p class="mb-0">Are you sure you want to perform this action? This process cannot be undone.</p>
+      </div>
+      <div class="modal-footer justify-content-center">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="submit" class="btn btn-danger">Yes</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+
+<!-- Edit User Permissions Modal -->
+<div class="modal fade" id="editPermissionsModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">
+          Edit Permissions for <span id="editUserName"></span>
+        </h5>
+        <button type="button" class="close" data-bs-dismiss="modal">
+          &times;
+        </button>
+      </div>
+      <form id="editPermissionsForm">
+        <input type="hidden" id="editUserId" name="user_id" />
+        <div class="modal-body">
+          <p>Select pages this user can access:</p>
+          <div id="permissionsCheckboxes" style="max-height: 400px; overflow-y: auto">
+            <!-- Checkboxes will be populated here -->
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">
+            Cancel
+          </button>
+          <button type="submit" class="btn btn-primary">
+            Save Permissions
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+{%block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#userTable').DataTable(
+      "pageLength": 25,
+      "order": [[0, "desc"]], // Sort by DocNum descending by default
+      "responsive": true
+    );
+  });
+
+
+  var newAccountStatus = 0
+
+  function createNewUser() {
+    const modal = new bootstrap.Modal(document.getElementById('createNewUser'));
+    modal.show();
+  }
+
+  document.getElementById('register').addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const email = document.getElementById('email').value;
+    const username = document.getElementById('username').value;
+    const password = document.getElementById('password').value;
+    const confirm_password = document.getElementById('confirm_password').value;
+    const active = document.getElementById('active').value;
+    const statusMessage = document.getElementById('statusMessage');
+    const btn = document.getElementById("registerBtn");
+
+    if (!email) {
+      alert("Please select a file first.");
+      return;
+    }
+
+    if (password != confirm_password) {
+      alert("Password must matched to Confirm password")
+      return
+    }
+
+    btn.disabled = true;
+    statusMessage.innerText = "Processing... Please wait.";
+
+    const formData = new FormData();
+    formData.append("email", email);
+    formData.append("username", username);
+    formData.append("password", password);
+    formData.append("conf_password", confirm_password);
+    formData.append("is_active", active);
+    formData.append("page", 'user_management');
+
+    try {
+      const response = await fetch("/api/user_management/register", {
+        method: "POST",
+        body: formData
+      });
+
+      if (response.ok) {
+        const res = await response.json()
+        statusMessage.innerHTML = "<span style='color: green;'>Success:" + res.success_response + "</span>";
+      } else {
+        const errorData = await response.json();
+        statusMessage.innerHTML = `<span style='color: red;'>Error: ${errorData.detail}</span>`;
+      }
+    } catch (error) {
+      statusMessage.innerHTML = "<span style='color: red;'>Server Error. Connection failed.</span>";
+    } finally {
+      btn.disabled = false;
+    }
+  });
+
+  function setAccountStatus(userId, accountStatus) {
+    alert("Hi")
+    if (accountStatus == 'true') newAccountStatus = 0
+    else newAccountStatus = 1
+    document.getElementById('setAccountStatusId').value = userId;
+    document.getElementById('accountStatus').value = newAccountStatus;
+    console.log(newAccountStatus);
+    const modal = new bootstrap.Modal(document.getElementById('confirmSetAccountStatusModal'));
+    modal.show();
+  }
+
+  document.getElementById('confirmSetAccountStatus').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    var user_id = document.getElementById('setAccountStatusId').value;
+
+    var formData = new FormData();
+    formData.append('active', newAccountStatus);
+
+    try {
+      const response = await fetch(`/api/user_management/${user_id}/`, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (response.ok) {
+        location.reload();
+      } else {
+        const error = await response.json();
+        alert('Error: ' + error.detail);
+      }
+    } catch (error) {
+      alert('Error saving permissions: ' + error.message);
+    }
+  });
+
+
+  async function editUserPermissions(userId, username) {
+    document.getElementById('editUserId').value = userId;
+    document.getElementById('editUserName').textContent = username;
+
+    // Get user's current permissions
+    const response = await fetch(`/api/admin/users/${userId}/pages`);
+    const data = await response.json();
+
+    const checkboxesDiv = document.getElementById('permissionsCheckboxes');
+    checkboxesDiv.innerHTML = '';
+
+    data.all_pages.forEach(page => {
+      const isChecked = data.user_pages.some(up => up.id === page.id);
+      const div = document.createElement('div');
+      div.className = 'form-check';
+      div.innerHTML = `
+              <input class="form-check-input" type="checkbox" name="page_ids" value="${page.id}" id="page_${page.id}" ${isChecked ? 'checked' : ''}>
+              <label class="form-check-label" for="page_${page.id}">
+                  ${page.name} <small class="text-muted">(${page.path})</small>
+              </label>
+          `;
+      checkboxesDiv.appendChild(div);
+    });
+
+    const modal = new bootstrap.Modal(document.getElementById('editPermissionsModal'));
+    modal.show();
+  }
+
+  document.getElementById('editPermissionsForm').addEventListener('submit', async function (e) {
+    e.preventDefault();
+    const userId = document.getElementById('editUserId').value;
+    const checkboxes = document.querySelectorAll('#permissionsCheckboxes input[type="checkbox"]:checked');
+    const pageIds = Array.from(checkboxes).map(cb => parseInt(cb.value));
+
+    const formData = new FormData();
+    pageIds.forEach(id => formData.append('page_ids', id));
+
+    try {
+      const response = await fetch(`/api/admin/users/${userId}/pages`, {
+        method: 'POST',
+        body: formData
+      });
+
+      if (response.ok) {
+        location.reload();
+      } else {
+        const error = await response.json();
+        alert('Error: ' + error.detail);
+      }
+    } catch (error) {
+      alert('Error saving permissions: ' + error.message);
+    }
+  });
+</script>
+{% endblock %}
+{% endblock %}

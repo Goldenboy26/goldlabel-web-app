@@ -1,0 +1,234 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Document Chain - SO #{{ chain.sales_order.DocNum if chain.sales_order else '—' }}{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <div class="content-header" style="background:linear-gradient(135deg,#1e3a5f 0%,#7c3aed 100%);padding:18px 24px;margin-bottom:0;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Document Trail</small>
+          <h4 class="m-0 text-white fw-bold">
+            Document Chain &nbsp;
+            <span style="opacity:.7">SO #{{ chain.sales_order.DocNum if chain.sales_order else '—' }}</span>
+          </h4>
+        </div>
+        <a href="/orders" class="btn btn-sm btn-outline-light"><i class="bi bi-arrow-left me-1"></i>Back to Orders</a>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-0">
+    <div class="container-fluid pt-3">
+
+      <!-- Visual Chain Flow -->
+      <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body py-3">
+          <div class="d-flex align-items-center gap-1 flex-wrap">
+
+            <!-- Sales Order -->
+            <div class="text-center" style="min-width:120px;">
+              <div class="rounded p-2 mb-1 {% if chain.sales_order %}bg-primary text-white{% else %}bg-light text-muted{% endif %}" style="font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">
+                <i class="bi bi-receipt d-block fs-4 mb-1"></i>
+                Sales Order
+                {% if chain.sales_order %}
+                <div class="fw-normal opacity-75 mt-1">#{{ chain.sales_order.DocNum }}</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <i class="bi bi-arrow-right text-muted fs-5 mx-1"></i>
+
+            <!-- Pick List (placeholder - needs separate query) -->
+            <div class="text-center" style="min-width:120px;">
+              <div class="rounded p-2 mb-1 bg-light text-muted" style="font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">
+                <i class="bi bi-clipboard-check d-block fs-4 mb-1"></i>
+                Pick List
+              </div>
+            </div>
+
+            <i class="bi bi-arrow-right text-muted fs-5 mx-1"></i>
+
+            <!-- Deliveries -->
+            <div class="text-center" style="min-width:120px;">
+              <div class="rounded p-2 mb-1 {% if chain.deliveries %}bg-success text-white{% else %}bg-light text-muted{% endif %}" style="font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">
+                <i class="bi bi-truck d-block fs-4 mb-1"></i>
+                Delivery
+                {% if chain.deliveries %}
+                <div class="fw-normal opacity-75 mt-1">{{ chain.deliveries | length }} doc(s)</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <i class="bi bi-arrow-right text-muted fs-5 mx-1"></i>
+
+            <!-- Invoices -->
+            <div class="text-center" style="min-width:120px;">
+              <div class="rounded p-2 mb-1 {% if chain.invoices %}bg-warning text-dark{% else %}bg-light text-muted{% endif %}" style="font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">
+                <i class="bi bi-receipt-cutoff d-block fs-4 mb-1"></i>
+                A/R Invoice
+                {% if chain.invoices %}
+                <div class="fw-normal opacity-75 mt-1">{{ chain.invoices | length }} doc(s)</div>
+                {% endif %}
+              </div>
+            </div>
+
+            <i class="bi bi-arrow-right text-muted fs-5 mx-1"></i>
+
+            <!-- Credit Memos -->
+            <div class="text-center" style="min-width:120px;">
+              <div class="rounded p-2 mb-1 {% if chain.credit_memos %}bg-danger text-white{% else %}bg-light text-muted{% endif %}" style="font-size:11px;font-weight:600;letter-spacing:.5px;text-transform:uppercase;">
+                <i class="bi bi-dash-circle d-block fs-4 mb-1"></i>
+                Credit Memo
+                {% if chain.credit_memos %}
+                <div class="fw-normal opacity-75 mt-1">{{ chain.credit_memos | length }} doc(s)</div>
+                {% endif %}
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+
+      <div class="row g-3">
+
+        <!-- Sales Order -->
+        {% if chain.sales_order %}
+        <div class="col-12">
+          <div class="card shadow-sm border-0 border-start border-primary border-4">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-receipt text-primary fs-5"></i>
+              <span class="fw-semibold">Sales Order</span>
+              <span class="badge bg-primary ms-2">#{{ chain.sales_order.DocNum }}</span>
+              <a href="/orders/{{ chain.sales_order.DocEntry }}" class="btn btn-xs btn-outline-primary ms-auto py-0 px-2">
+                <i class="bi bi-box-arrow-up-right"></i> Open
+              </a>
+            </div>
+            <div class="card-body py-2">
+              <div class="row small">
+                <div class="col-sm-3"><span class="text-muted">Customer:</span> <strong>{{ chain.sales_order.CardName }}</strong></div>
+                <div class="col-sm-2"><span class="text-muted">Date:</span> {{ chain.sales_order.DocDate | date_format }}</div>
+                <div class="col-sm-2"><span class="text-muted">Due:</span> {{ chain.sales_order.DocDueDate | date_format }}</div>
+                <div class="col-sm-2">
+                  <span class="text-muted">Status:</span>
+                  {% if chain.sales_order.DocStatus == 'O' %}<span class="badge bg-success">Open</span>{% else %}<span class="badge bg-secondary">Closed</span>{% endif %}
+                </div>
+                <div class="col-sm-3 text-end"><strong class="text-primary fs-6">{{ chain.sales_order.DocTotal | currency }}</strong></div>
+              </div>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Deliveries -->
+        {% if chain.deliveries %}
+        <div class="col-12">
+          <div class="card shadow-sm border-0 border-start border-success border-4">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-truck text-success fs-5"></i>
+              <span class="fw-semibold">Delivery Notes</span>
+              <span class="badge bg-success ms-2">{{ chain.deliveries | length }}</span>
+            </div>
+            <div class="card-body p-0">
+              <table class="table table-sm mb-0">
+                <thead style="background:#f8f9fa;">
+                  <tr><th class="ps-3">DN #</th><th>Date</th><th>Customer</th><th>Status</th><th class="text-end pe-3">Total</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {% for d in chain.deliveries %}
+                  <tr>
+                    <td class="ps-3 fw-semibold">#{{ d.DocNum }}</td>
+                    <td>{{ d.DocDate | date_format }}</td>
+                    <td>{{ d.CardName }}</td>
+                    <td>{% if d.DocStatus == 'O' %}<span class="badge bg-success">Open</span>{% else %}<span class="badge bg-secondary">Closed</span>{% endif %}</td>
+                    <td class="text-end pe-3 fw-semibold text-success">{{ d.DocTotal | currency }}</td>
+                    <td><a href="/deliveries/{{ d.DocEntry }}" class="btn btn-xs btn-outline-success py-0 px-2"><i class="bi bi-box-arrow-up-right"></i></a></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Invoices -->
+        {% if chain.invoices %}
+        <div class="col-12">
+          <div class="card shadow-sm border-0 border-start border-4" style="border-color:#d97706 !important;">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-receipt-cutoff text-warning fs-5"></i>
+              <span class="fw-semibold">A/R Invoices</span>
+              <span class="badge bg-warning text-dark ms-2">{{ chain.invoices | length }}</span>
+            </div>
+            <div class="card-body p-0">
+              <table class="table table-sm mb-0">
+                <thead style="background:#f8f9fa;">
+                  <tr><th class="ps-3">INV #</th><th>Date</th><th>Due Date</th><th>Status</th><th class="text-end pe-3">Total</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {% for d in chain.invoices %}
+                  <tr>
+                    <td class="ps-3 fw-semibold">#{{ d.DocNum }}</td>
+                    <td>{{ d.DocDate | date_format }}</td>
+                    <td>{{ d.DocDueDate | date_format }}</td>
+                    <td>{% if d.DocStatus == 'O' %}<span class="badge bg-success">Open</span>{% else %}<span class="badge bg-secondary">Paid</span>{% endif %}</td>
+                    <td class="text-end pe-3 fw-semibold" style="color:#d97706;">{{ d.DocTotal | currency }}</td>
+                    <td><a href="/invoices/{{ d.DocEntry }}" class="btn btn-xs btn-outline-warning py-0 px-2"><i class="bi bi-box-arrow-up-right"></i></a></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        <!-- Credit Memos -->
+        {% if chain.credit_memos %}
+        <div class="col-12">
+          <div class="card shadow-sm border-0 border-start border-danger border-4">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-dash-circle text-danger fs-5"></i>
+              <span class="fw-semibold">Credit Memos</span>
+              <span class="badge bg-danger ms-2">{{ chain.credit_memos | length }}</span>
+            </div>
+            <div class="card-body p-0">
+              <table class="table table-sm mb-0">
+                <thead style="background:#f8f9fa;">
+                  <tr><th class="ps-3">CM #</th><th>Date</th><th>Status</th><th class="text-end pe-3">Amount</th><th></th></tr>
+                </thead>
+                <tbody>
+                  {% for d in chain.credit_memos %}
+                  <tr>
+                    <td class="ps-3 fw-semibold">#{{ d.DocNum }}</td>
+                    <td>{{ d.DocDate | date_format }}</td>
+                    <td>{% if d.DocStatus == 'O' %}<span class="badge bg-success">Open</span>{% else %}<span class="badge bg-secondary">Closed</span>{% endif %}</td>
+                    <td class="text-end pe-3 fw-semibold text-danger">({{ d.DocTotal | currency }})</td>
+                    <td><a href="/credit-memos/{{ d.DocEntry }}" class="btn btn-xs btn-outline-danger py-0 px-2"><i class="bi bi-box-arrow-up-right"></i></a></td>
+                  </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        {% endif %}
+
+        {% if not chain.sales_order and not chain.deliveries and not chain.invoices and not chain.credit_memos %}
+        <div class="col-12">
+          <div class="alert alert-info d-flex align-items-center gap-2">
+            <i class="bi bi-info-circle fs-5"></i>
+            No linked documents found for this chain.
+          </div>
+        </div>
+        {% endif %}
+
+      </div>
+    </div>
+  </section>
+</div>
+
+{% block script %}{% endblock %}
+{% endblock %}

@@ -1,0 +1,11 @@
+{
+  "ExpandedNodes": [
+    "",
+    "\\app",
+    "\\app\\routers",
+    "\\app\\utils",
+    "\\converter"
+  ],
+  "SelectedNode": "\\converter\\converter.py",
+  "PreviewInSolutionExplorer": false
+}

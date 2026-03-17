@@ -1,0 +1,87 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Pick Lists{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+  <div class="content-header" style="background:linear-gradient(135deg,#7c3aed 0%,#a855f7 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Picklist Module</small>
+          <h4 class="m-0 text-white fw-bold">Pick Lists</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-clipboard-check text-purple fs-5" style="color:#7c3aed"></i>
+          <span class="fw-semibold">Pick Lists</span>
+          <span class="badge ms-auto" style="background:#7c3aed;">{{ all_picklists | length }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="picklistsTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">TR #</th>
+                  <th>Name</th>
+                  <th>Pick Date</th>
+                  <th>Status</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in all_picklists %}
+                <tr>
+                  <td class="ps-3">
+                    <a href="/picklists/{{ p.Absoluteentry }}" class="fw-semibold text-decoration-none" style="color:#7c3aed;">
+                      {{ p.Absoluteentry }}
+                    </a>
+                  </td>
+                  <td>{{ p.Name | default('—') }}</td>
+                  <td>{{ p.PickDate | date_format }}</td>
+                  <td>
+                    {% set first_line = p.PickListsLines[0] if p.PickListsLines else None %}
+                    {% if first_line.PickStatus == 'ps_Closed' %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">Closed</span>
+                    {% elif first_line.PickStatus == 'ps_Picked' %}
+                      <span class="badge bg-secondary-subtle text-success border border-secondary-subtle">Picked</span>
+                    {% elif first_line.PickStatus == 'ps_Released' %}
+                      <span class="badge bg-info-subtle text-info border border-info-subtle">Released</span>
+                    {% elif first_line.PickStatus == 'ps_PartiallyPicked' %}
+                      <span class="badge bg-info-subtle text-info border border-info-subtle">Partially Picked</span>
+                    {% elif first_line.PickStatus == 'ps_PartiallyDelivered' %}
+                      <span class="badge bg-info-subtle text-info border border-info-subtle">Partially Delivered</span>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-center">
+                    <div class="d-flex gap-1 justify-content-center">
+                      <a href="/picklists/{{ p.Absoluteentry }}" class="btn btn-xs py-0 px-2" style="border-color:#7c3aed;color:#7c3aed;" title="View"><i class="bi bi-eye"></i></a>
+                      <a href="/reports/pick-list/{{ p.Absoluteentry }}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" title="Print"><i class="bi bi-printer"></i></a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#picklistsTable').DataTable({ order: [[0, 'desc']], pageLength: 25, responsive: true, columnDefs: [{ orderable: false, targets: 4 }] });
+  });
+</script>
+{% endblock %}

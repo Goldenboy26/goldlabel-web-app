@@ -1,0 +1,415 @@
+{% extends './layout/layout.html' %} {% block title %}My Profile{% endblock %}
+{% block content %}
+<div class="content-wrapper">
+  <!-- Content Header (Page header) -->
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6">
+          <h1 class="m-0">My Profile</h1>
+        </div>
+        <div class="col-sm-6">
+          <ol class="breadcrumb h-100 justify-content-end align-items-center">
+            <li class="breadcrumb-item"><a href="/dashboard">Dashboard</a></li>
+            <li class="breadcrumb-item active">My Profile</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main content -->
+  <section class="content">
+    <div class="container-fluid">
+      <div class="row">
+        <!-- Profile Information -->
+        <div class="col-md-8">
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Profile Information</h3>
+            </div>
+            <form id="profileForm">
+              <div class="card-body">
+                <div class="row">
+                  <div class="col-md-6">
+                    <div class="form-group">
+                      <label for="username">Username</label>
+                      <input type="text" class="form-control" id="username" name="username" value="{{ user.username }}"
+                        required />
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-group">
+                      <label for="email">Email</label>
+                      <input type="email" class="form-control" id="email" name="email" value="{{ user.email }}"
+                        required />
+                    </div>
+                  </div>
+                </div>
+
+                <div class="row">
+                  <div class="col-md-6">
+                    <div class="form-group">
+                      <label>Current Role</label>
+                      <p class="form-control-plaintext">
+                        {% for role in user.roles %}
+                        <span class="badge badge-primary">{{ role.display_name }}</span>
+                        {% endfor %}
+                      </p>
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-group">
+                      <label>Member Since</label>
+                      <p class="form-control-plaintext">
+                        {% if user and user.created_at %}
+                        {% if user.created_at is string %}
+                        {{ user.created_at[:10] }}
+                        {% else %}
+                        {{ user.created_at.strftime('%B %d, %Y') }}
+                        {% endif %}
+                        {% else %}
+                        Unknown
+                        {% endif %}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-footer">
+                <button type="submit" class="btn btn-primary">
+                  Update Profile
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Change Password -->
+          <div class="card mt-3">
+            <div class="card-header">
+              <h3 class="card-title">Change Password</h3>
+            </div>
+            <form id="passwordForm">
+              <div class="card-body">
+                <div class="row">
+                  <div class="col-md-6">
+                    <div class="form-group">
+                      <label for="current_password">Current Password</label>
+                      <input type="password" class="form-control" id="current_password" name="current_password"
+                        required />
+                    </div>
+                  </div>
+                  <div class="col-md-6">
+                    <div class="form-group">
+                      <label for="new_password">New Password</label>
+                      <input type="password" class="form-control" id="new_password" name="new_password" required />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="card-footer">
+                <button type="submit" class="btn btn-warning">
+                  Change Password
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+
+        <!-- Profile Stats & Activity -->
+        <div class="col-md-4">
+          <!-- Activity Stats -->
+          <div class="card">
+            <div class="card-header">
+              <h3 class="card-title">Activity Summary</h3>
+            </div>
+            <div class="card-body">
+              <div class="text-center">
+                <h4 id="loginCount">Loading...</h4>
+                <p class="text-muted">Total Logins</p>
+              </div>
+              <hr />
+              <div class="text-center">
+                <h4 id="lastLogin">Loading...</h4>
+                <p class="text-muted">Last Login</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Real-time Status -->
+          <div class="card mt-3">
+            <div class="card-header">
+              <h3 class="card-title">Real-time Status</h3>
+            </div>
+            <div class="card-body">
+              <div class="text-center">
+                <i class="fas fa-circle text-success" id="onlineStatus"></i>
+                <p class="text-muted" id="connectionStatus">Connecting...</p>
+              </div>
+              <hr />
+              <div class="text-center">
+                <h6 id="activeUsersCount">0</h6>
+                <p class="text-muted">Active Users Online</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Recent Notifications -->
+          <div class="card mt-3">
+            <div class="card-header">
+              <h3 class="card-title">Recent Notifications</h3>
+            </div>
+            <div class="card-body">
+              <div id="notificationsList">
+                <p class="text-muted text-center">No recent notifications</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+<!-- Profile Update Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Success</h5>
+        <button type="button" class="close" data-dismiss="modal">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="successMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-primary" data-dismiss="modal">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Profile Update Error Modal -->
+<div class="modal fade" id="errorModal" tabindex="-1" role="dialog">
+  <div class="modal-dialog" role="document">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title">Error</h5>
+        <button type="button" class="close" data-dismiss="modal">
+          <span>&times;</span>
+        </button>
+      </div>
+      <div class="modal-body">
+        <p id="errorMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-danger" data-dismiss="modal">
+          OK
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  // WebSocket connection for real-time features
+  let websocket = null;
+  let reconnectInterval = null;
+
+  function connectWebSocket() {
+    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
+    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    websocket = new WebSocket(wsUrl);
+
+    websocket.onopen = function (event) {
+      console.log("WebSocket connected");
+      document.getElementById("connectionStatus").textContent = "Connected";
+      document.getElementById("onlineStatus").className =
+        "fas fa-circle text-success";
+
+      // Clear any reconnect interval
+      if (reconnectInterval) {
+        clearInterval(reconnectInterval);
+        reconnectInterval = null;
+      }
+
+      // Send initial ping
+      websocket.send(
+        JSON.stringify({
+          type: "ping",
+          timestamp: new Date().toISOString(),
+        })
+      );
+    };
+
+    websocket.onmessage = function (event) {
+      const data = JSON.parse(event.data);
+      handleWebSocketMessage(data);
+    };
+
+    websocket.onclose = function (event) {
+      console.log("WebSocket disconnected");
+      document.getElementById("connectionStatus").textContent = "Disconnected";
+      document.getElementById("onlineStatus").className =
+        "fas fa-circle text-danger";
+
+      if (!reconnectInterval) {
+        reconnectInterval = setInterval(connectWebSocket, 5000);
+      }
+    };
+
+    websocket.onerror = function (error) {
+      console.error("WebSocket error:", error);
+      document.getElementById("connectionStatus").textContent =
+        "Connection Error";
+      document.getElementById("onlineStatus").className =
+        "fas fa-circle text-warning";
+    };
+  }
+
+  function handleWebSocketMessage(data) {
+    console.log("Received WebSocket message:", data);
+
+    switch (data.type) {
+      case "welcome":
+        console.log("Connected:", data.message);
+        break;
+
+      case "pong":
+        console.log("Pong received");
+        break;
+
+      case "active_users":
+        document.getElementById("activeUsersCount").textContent = data.count;
+        break;
+
+      case "notification":
+        addNotification(data.data);
+        break;
+
+      case "user_status":
+        // Handle user status changes
+        updateActiveUsers();
+        break;
+
+      default:
+        console.log("Unknown message type:", data.type);
+    }
+  }
+
+  function addNotification(notification) {
+    const notificationsList = document.getElementById("notificationsList");
+
+    const notificationDiv = document.createElement("div");
+    notificationDiv.className = "alert alert-info alert-dismissible fade show";
+    notificationDiv.innerHTML = `
+    <strong>${notification.title}</strong><br>
+    ${notification.message}
+    <button type="button" class="close" data-dismiss="alert">
+      <span>&times;</span>
+    </button>
+  `;
+
+    notificationsList.insertBefore(
+      notificationDiv,
+      notificationsList.firstChild
+    );
+
+    // Auto-dismiss after 10 seconds
+    setTimeout(() => {
+      if (notificationDiv.parentNode) {
+        $(notificationDiv).alert("close");
+      }
+    }, 10000);
+  }
+
+  function updateActiveUsers() {
+    // Request current active users count
+    if (websocket && websocket.readyState === WebSocket.OPEN) {
+      websocket.send(
+        JSON.stringify({
+          type: "get_active_users",
+        })
+      );
+    }
+  }
+
+  // Initialize WebSocket connection
+  document.addEventListener("DOMContentLoaded", function () {
+    connectWebSocket();
+
+    // Update active users every 30 seconds
+    setInterval(updateActiveUsers, 30000);
+  });
+
+  // Profile form handling
+  document
+    .getElementById("profileForm")
+    .addEventListener("submit", async function (e) {
+      e.preventDefault();
+
+      const formData = new FormData(this);
+
+      try {
+        const response = await fetch("/api/profile/update", {
+          method: "POST",
+          body: formData,
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          document.getElementById("successMessage").textContent =
+            result.message;
+          $("#successModal").modal("show");
+        } else {
+          document.getElementById("errorMessage").textContent = result.message;
+          $("#errorModal").modal("show");
+        }
+      } catch (error) {
+        console.error("Error updating profile:", error);
+        document.getElementById("errorMessage").textContent =
+          "An error occurred while updating your profile.";
+        $("#errorModal").modal("show");
+      }
+    });
+
+  // Password form handling
+  document
+    .getElementById("passwordForm")
+    .addEventListener("submit", async function (e) {
+      e.preventDefault();
+
+      const formData = new FormData(this);
+
+      try {
+        const response = await fetch("/api/profile/update", {
+          method: "POST",
+          body: formData,
+        });
+
+        const result = await response.json();
+
+        if (result.success) {
+          document.getElementById("successMessage").textContent =
+            result.message;
+          $("#successModal").modal("show");
+          // Clear password fields
+          this.reset();
+        } else {
+          document.getElementById("errorMessage").textContent = result.message;
+          $("#errorModal").modal("show");
+        }
+      } catch (error) {
+        console.error("Error changing password:", error);
+        document.getElementById("errorMessage").textContent =
+          "An error occurred while changing your password.";
+        $("#errorModal").modal("show");
+      }
+    });
+</script>
+{% endblock %}

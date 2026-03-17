@@ -1,0 +1,110 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Debit Memo #{{ debit_memo.DocNum }}{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+  <div class="content-header" style="background:linear-gradient(135deg,#1e40af 0%,#3b82f6 100%);padding:18px 24px;margin-bottom:0;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Accounting Module</small>
+          <h4 class="m-0 text-white fw-bold">Debit Memo &nbsp;<span style="opacity:.7">#{{ debit_memo.DocNum }}</span></h4>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/debit-memos" class="btn btn-sm btn-outline-light"><i class="bi bi-list-ul me-1"></i>All</a>
+          <a href="/reports/debit-memo/{{ debit_memo.DocEntry }}/pdf" target="_blank" class="btn btn-sm btn-warning text-dark fw-semibold"><i class="bi bi-printer-fill me-1"></i>Print</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-0">
+    <div class="container-fluid pt-3">
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-plus-circle text-primary fs-5"></i>
+              <span class="fw-semibold">Debit Memo Details</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Code</label>
+                  <div class="fw-semibold">{{ debit_memo.CardCode | default('—') }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Name</label>
+                  <div class="fw-semibold">{{ debit_memo.CardName | default('—') }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Date</label>
+                  <div>{{ debit_memo.DocDate | date_format }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Reference</label>
+                  <div>{{ debit_memo.NumAtCard | default('—') }}</div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label text-muted small mb-1">Remarks</label>
+                  <div>{{ debit_memo.Comments | default('—') }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card shadow-sm border-0" style="background:linear-gradient(135deg,#1e40af,#3b82f6);">
+            <div class="card-body text-white">
+              <div class="small text-white-50 mb-1">Debit Amount</div>
+              <div class="fs-3 fw-bold">{{ debit_memo.DocTotal | currency }}</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom py-2 d-flex gap-2 align-items-center">
+              <i class="bi bi-table text-primary fs-5"></i><span class="fw-semibold">Lines</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover mb-0" id="linesTable">
+                  <thead style="background:#f8f9fa;">
+                    <tr>
+                      <th class="ps-3">#</th><th>Item Code</th><th>Description</th>
+                      <th class="text-end">Qty</th><th class="text-end">Unit Price</th><th class="text-end pe-3">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for d in debit_memo.get('DocumentLines', []) %}
+                    <tr>
+                      <td class="ps-3 text-muted">{{ d.LineNum }}</td>
+                      <td><span class="badge bg-light text-dark border">{{ d.ItemCode }}</span></td>
+                      <td>{{ d.ItemDescription }}</td>
+                      <td class="text-end">{{ d.Quantity }}</td>
+                      <td class="text-end">{{ d.Price | currency }}</td>
+                      <td class="text-end pe-3 fw-semibold text-primary">{{ d.LineTotal | currency }}</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                  <tfoot>
+                    <tr style="background:#eff6ff;">
+                      <td colspan="5" class="text-end fw-bold ps-3">TOTAL</td>
+                      <td class="text-end pe-3 fw-bold text-primary fs-6">{{ debit_memo.DocTotal | currency }}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () { $('#linesTable').DataTable({ paging:false, searching:false, info:false }); });
+</script>
+{% endblock %}
+{% endblock %}

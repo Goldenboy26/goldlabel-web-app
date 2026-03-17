@@ -1,0 +1,87 @@
+{% extends 'layout/layout.html' %}
+{% block content %}
+
+<!--begin::Content Wrapper-->
+<div class="content-wrapper">
+  <!--begin::Content Header-->
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6">
+          <h3 class="m-0">Sales Order #: ({{ sales_order.DocNum }})</h3>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!--end::Content Header-->
+
+  <a class="btn btn-secondary " href="/orders/first">First Record</a>
+
+  <a class="btn btn-secondary {% if sales_order.DocEntry == 0 %}disabled-link{% endif %}" href="/orders/prev/{{sales_order.DocEntry}}">Prev</a>
+
+  <a class="btn btn-primary {% if sales_order.DocEntry == 0 %}disabled-link{% endif %}" href="/orders/next/{{sales_order.DocEntry}}">Next</a>
+
+  <a class="btn btn-secondary" href="/orders/last">Last Record</a>
+
+
+  <!--begin::Main Content-->
+  <section class="content">
+    <div class="container-fluid">
+     <p> id: {{ sales_order.DocEntry }}</p>
+     <p> Customer Code: {{ sales_order.CardCode }}</p>
+     <p> Customer Name: {{ sales_order.CardName }}</p>
+
+     <p> Posting Date: {{ sales_order.DocDate | date_format }}</p>
+
+     <p> Delivery Date: {{ sales_order.DocDueDate | date_format }}</p>
+
+     <p> Address: {{ sales_order.Address | default('N/A', true) }}</p>
+
+     <p> TIN: {{ sales_order.LicTradNum | default('N/A', true) }}</p>
+
+       <table class="table table-bordered table-striped" id="itemsTable">
+            <thead>
+              <tr>
+                <th>ID</th>
+                <th>Posting Date</th>
+                <th>Delivery Date</th>
+                <th>Customer Name</th>
+                <th>Customer Code</th>
+                <th>Tr #</th>
+                <th>Total</th>
+              </tr>
+            </thead>
+            <tbody id="pagesTableBody">
+             {% for d in sales_order.get('DocumentLines', []) %}
+                <tr>
+                  <td>{{ d.LineNum }}</td>
+                  <td>{{ d.ItemCode }}</td>
+                  <td>{{ d.ItemDescription }}</td>
+                  <td>{{ d.Quantity }}</td>
+                  <td>{{ d.Price }}</td>
+                  <td>{{ d.WarehouseCode }}</td>
+                  <td>{{ d.PickListIdNumber }}</td>
+                </tr>
+            {% endfor %}
+            </tbody>
+          </table>
+
+     <p> SlpCode: {{ sales_order.SalesPersonCode }}</p>
+
+     <p> Total: {{ sales_order.DocTotal | currency }}</p>
+
+    </div>
+  </section>
+  <!--end::Main Content-->
+</div>
+<!--end::Content Wrapper-->
+
+{%block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#itemsTable').DataTable();
+  });
+
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,776 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Pick & Pack Manager{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+
+  <div style="background:linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%);padding:18px 24px 0;">
+    <div class="d-flex align-items-start justify-content-between flex-wrap gap-3 mb-3">
+      <div>
+        <div class="text-white-50 fw-semibold" style="font-size:10px;letter-spacing:2px;text-transform:uppercase;">WAREHOUSE MODULE</div>
+        <h4 class="text-white fw-bold mb-0 mt-1 d-flex align-items-center gap-2">
+          <i class="bi bi-boxes"></i> Pick &amp; Pack Manager
+        </h4>
+      </div>
+      <div class="d-none d-md-flex align-items-center gap-0" id="wfSteps">
+        {% set steps = [('1','Sales Order','receipt','step-so'),('2','Pick List','clipboard-check','step-pick'),('3','Release','send','step-release'),('4','Delivery','truck','step-delivery')] %}
+        {% for num, label, icon, sid in steps %}
+          <div class="wf-node d-flex flex-column align-items-center {% if loop.first %}wf-node--active{% endif %}" id="{{ sid }}" data-step="{{ num }}" style="min-width:72px;opacity:.3;transition:opacity .25s;">
+            <small class="text-white-50 fw-bold mb-1" style="font-size:10px;">{{ num }}</small>
+            <div class="wf-icon d-flex align-items-center justify-content-center rounded-2 mb-1" style="width:34px;height:34px;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.15);font-size:14px;color:rgba(255,255,255,.4);transition:all .25s;">
+              <i class="bi bi-{{ icon }}"></i>
+            </div>
+            <small class="text-white-50 fw-semibold text-nowrap" style="font-size:10px;">{{ label }}</small>
+          </div>
+          {% if not loop.last %}<div style="width:28px;height:1px;background:rgba(255,255,255,.15);margin-bottom:22px;flex-shrink:0;"></div>{% endif %}
+        {% endfor %}
+      </div>
+    </div>
+    <div class="d-flex gap-1" id="ppmTabs">
+      <button class="ppm-tab btn fw-semibold border-0 border-bottom border-3 border-transparent rounded-0 text-white-50 px-3 py-2 ppm-tab--active" data-target="screen-so" style="font-size:12.5px;">
+        <i class="bi bi-receipt me-1"></i>Open Orders <span class="badge bg-primary ms-1" id="tab-badge-so">0</span>
+      </button>
+      <button class="ppm-tab btn fw-semibold border-0 border-bottom border-3 border-transparent rounded-0 text-white-50 px-3 py-2" data-target="screen-pick" disabled style="font-size:12.5px;">
+        <i class="bi bi-clipboard-check me-1"></i>Pick List <span class="badge bg-secondary ms-1" id="tab-badge-pick">0</span>
+      </button>
+      <button class="ppm-tab btn fw-semibold border-0 border-bottom border-3 border-transparent rounded-0 text-white-50 px-3 py-2" data-target="screen-release" disabled style="font-size:12.5px;">
+        <i class="bi bi-send me-1"></i>Release <span class="badge bg-secondary ms-1" id="tab-badge-release">0</span>
+      </button>
+      <button class="ppm-tab btn fw-semibold border-0 border-bottom border-3 border-transparent rounded-0 text-white-50 px-3 py-2" data-target="screen-delivery" disabled style="font-size:12.5px;">
+        <i class="bi bi-truck me-1"></i>Delivery <span class="badge bg-secondary ms-1" id="tab-badge-delivery">0</span>
+      </button>
+    </div>
+  </div>
+
+  <div id="screen-so" class="ppm-screen ppm-screen--active">
+    <div class="container-fluid py-3">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2 flex-wrap">
+            <div class="input-group input-group-sm" style="max-width:260px;">
+              <span class="input-group-text bg-white border-end-0"><i class="bi bi-search text-muted" style="font-size:12px;"></i></span>
+              <input type="text" id="soSearch" class="form-control border-start-0 ps-0" placeholder="Search order, customer, item…">
+            </div>
+            <button class="btn btn-sm btn-outline-secondary" id="btnRefreshSO"><i class="bi bi-arrow-clockwise me-1"></i>Refresh</button>
+          </div>
+          <div class="d-flex align-items-center gap-2">
+            <span class="text-muted" style="font-size:12px;"><span id="soSelectedCount">0</span> selected</span>
+            <button class="btn btn-sm btn-primary" id="btnCreatePickList" disabled><i class="bi bi-clipboard-plus me-1"></i>Create Pick List</button>
+          </div>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+          <table class="table table-hover mb-0" id="soTable" style="font-size:12.5px;">
+            <thead class="table-light">
+              <tr>
+                <th style="width:40px;" class="text-center"><input type="checkbox" id="soSelectAll" class="form-check-input"></th>
+                <th>SO #</th>
+                <th>Customer</th>
+                <th>Due Date</th>
+                <th>Item Code</th>
+                <th>Description</th>
+                <th class="text-end">Ordered</th>
+                <th class="text-end">Open Qty</th>
+                <th>Warehouse</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="soBody">
+              <tr>
+                <td colspan="10" class="text-center py-5 text-muted">
+                  <div class="spinner-border spinner-border-sm me-2"></div>Loading open sales orders…
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-pick" class="ppm-screen">
+    <div class="container-fluid py-3">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="PPM.goTo('screen-so')"><i class="bi bi-arrow-left me-1"></i>Back</button>
+            <span class="fw-semibold" style="font-size:13.5px;">Review pick list lines</span>
+          </div>
+          <button class="btn btn-sm btn-primary" id="btnConfirmPickList"><i class="bi bi-send me-1"></i>Create &amp; Release Pick List</button>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-clipboard-check text-primary"></i>
+              <span class="fw-semibold" style="font-size:13px;">Pick List Lines</span>
+              <span class="badge bg-primary rounded-pill ms-1" id="pickLineCount">0</span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover mb-0" style="font-size:12.5px;">
+                <thead class="table-light">
+                  <tr>
+                    <th>SO #</th>
+                    <th>Item</th>
+                    <th>Description</th>
+                    <th>WH</th>
+                    <th class="text-end">Open Qty</th>
+                    <th class="text-end" style="width:120px;">Pick Qty</th>
+                    <th></th>
+                  </tr>
+                </thead>
+                <tbody id="pickBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-bar-chart-line text-primary"></i>
+              <span class="fw-semibold" style="font-size:13px;">Summary</span>
+            </div>
+            <div class="list-group list-group-flush">
+              <div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2">
+                <small class="text-muted">Sales Orders</small>
+                <strong id="sumOrders">0</strong>
+              </div>
+              <div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2">
+                <small class="text-muted">Line Items</small>
+                <strong id="sumLines">0</strong>
+              </div>
+              <div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2">
+                <small class="text-muted">Total Pick Qty</small>
+                <strong id="sumQty">0</strong>
+              </div>
+              <div class="list-group-item d-flex justify-content-between align-items-center px-3 py-2">
+                <small class="text-muted">Pick Date</small>
+                <input type="date" id="pickDate" class="form-control form-control-sm" style="max-width:140px;" value="{{ today }}">
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-release" class="ppm-screen">
+    <div class="container-fluid py-3">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="PPM.goTo('screen-pick')"><i class="bi bi-arrow-left me-1"></i>Back</button>
+            <span class="fw-semibold" style="font-size:13.5px;">Warehouse Picking</span>
+            <span class="badge text-bg-primary" id="releaseStatusBadge">Released</span>
+          </div>
+          <button class="btn btn-sm btn-success" id="btnConfirmPicked"><i class="bi bi-check2-all me-1"></i>Confirm Picked → Delivery</button>
+        </div>
+      </div>
+      <div class="card border-0 shadow-sm">
+        <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-boxes text-success"></i>
+          <span class="fw-semibold" style="font-size:13px;">Picking Sheet</span>
+          <small class="text-muted ms-1">— scan barcode or type quantity</small>
+        </div>
+        <div class="table-responsive">
+          <table class="table table-hover mb-0" style="font-size:12.5px;">
+            <thead class="table-light">
+              <tr>
+                <th>SO #</th>
+                <th>Item</th>
+                <th>Description</th>
+                <th>WH</th>
+                <th class="text-end">Released</th>
+                <th class="text-end" style="width:140px;">Picked Qty</th>
+                <th class="text-center">Status</th>
+              </tr>
+            </thead>
+            <tbody id="releaseBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="screen-delivery" class="ppm-screen">
+    <div class="container-fluid py-3">
+      <div class="card border-0 shadow-sm mb-3">
+        <div class="card-body py-2 px-3 d-flex align-items-center justify-content-between flex-wrap gap-2">
+          <div class="d-flex align-items-center gap-2">
+            <button class="btn btn-sm btn-outline-secondary" onclick="PPM.goTo('screen-release')"><i class="bi bi-arrow-left me-1"></i>Back</button>
+            <span class="fw-semibold" style="font-size:13.5px;">Post Delivery to SAP</span>
+          </div>
+          <button class="btn btn-sm btn-success" id="btnPostDelivery"><i class="bi bi-truck me-1"></i>Post Delivery</button>
+        </div>
+      </div>
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-truck text-success"></i>
+              <span class="fw-semibold" style="font-size:13px;">Delivery Lines</span>
+            </div>
+            <div class="table-responsive">
+              <table class="table table-hover mb-0" style="font-size:12.5px;">
+                <thead class="table-light">
+                  <tr>
+                    <th>SO #</th>
+                    <th>Line</th>
+                    <th>Item</th>
+                    <th>Description</th>
+                    <th>WH</th>
+                    <th class="text-end">Qty</th>
+                  </tr>
+                </thead>
+                <tbody id="deliveryBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card border-0 shadow-sm mb-3">
+            <div class="card-header bg-white d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-file-earmark-text text-success"></i>
+              <span class="fw-semibold" style="font-size:13px;">Delivery Header</span>
+            </div>
+            <div class="card-body">
+              <div class="mb-2">
+                <label class="form-label text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px;">Customer</label>
+                <input type="text" id="dvCardName" class="form-control form-control-sm" readonly>
+              </div>
+              <div class="mb-2">
+                <label class="form-label text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px;">Posting Date</label>
+                <input type="date" id="dvDocDate" class="form-control form-control-sm" value="{{ today }}">
+              </div>
+              <div class="mb-2">
+                <label class="form-label text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px;">Delivery Date</label>
+                <input type="date" id="dvDocDueDate" class="form-control form-control-sm" value="{{ today }}">
+              </div>
+              <div class="mb-2">
+                <label class="form-label text-muted mb-1" style="font-size:11px;text-transform:uppercase;letter-spacing:.4px;">Remarks</label>
+                <textarea id="dvComments" class="form-control form-control-sm" rows="2" placeholder="Optional…"></textarea>
+              </div>
+            </div>
+          </div>
+          <div id="deliveryResult" class="card border-success shadow-sm" style="display:none;">
+            <div class="card-body text-center py-4">
+              <i class="bi bi-check-circle-fill text-success d-block mb-2" style="font-size:40px;"></i>
+              <div class="fw-bold text-success fs-6 mb-1">Delivery Posted!</div>
+              <div class="text-muted mb-3" style="font-size:13px;">DN # <strong id="newDnNum"></strong></div>
+              <a id="newDnLink" href="#" class="btn btn-sm btn-outline-success w-100 mb-2"><i class="bi bi-eye me-1"></i>View Delivery</a>
+              <button class="btn btn-sm btn-primary w-100" onclick="PPM.reset()"><i class="bi bi-plus-circle me-1"></i>New Pick &amp; Pack</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="ppmToasts" class="position-fixed bottom-0 end-0 p-3" style="z-index:9999;"></div>
+
+</div>
+{% endblock %}
+
+
+{% block style %}
+<style>
+.ppm-screen { display: none; }
+.ppm-screen--active { display: block; }
+
+.ppm-tab--active {
+  color: white !important;
+  border-bottom-color: white !important;
+  background: rgba(255,255,255,.12) !important;
+}
+
+.wf-node--active {
+  opacity: 1 !important;
+}
+
+.wf-node--active .wf-icon {
+  background: white !important;
+  color: #2563eb !important;
+  border-color: white !important;
+}
+
+.ppm-qty-input {
+  width: 88px;
+  text-align: right;
+}
+
+.ppm-qty-input.over  { border-color: #dc3545 !important; background-color: #fff5f5 !important; }
+.ppm-qty-input.exact { border-color: #198754 !important; background-color: #f0fff4 !important; }
+</style>
+{% endblock %}
+
+
+{% block script %}
+<script>
+'use strict';
+
+const PPM = (() => {
+
+  $('#screen-so').show()
+  $('#screen-pick').hide()
+  $('#screen-release').hide()
+  $('#screen-delivery').hide()
+
+
+  const state = {
+    selectedLines: [],
+    pickListId:    null,
+    pickLines:     [],
+    deliveryLines: [],
+    cardCode:      '',
+    cardName:      '',
+  };
+
+  function toast(msg, type = 'info') {
+    const map = { success: ['success', 'check-circle-fill'], danger: ['danger', 'exclamation-circle-fill'], info: ['primary', 'info-circle-fill'] };
+    const [cls, icon] = map[type] || map.info;
+    const id = 'toast_' + Date.now();
+    const html = `<div id="${id}" class="toast align-items-center text-bg-${cls} border-0 show mb-2" role="alert">
+      <div class="d-flex">
+        <div class="toast-body d-flex align-items-center gap-2">
+          <i class="bi bi-${icon}"></i> ${msg}
+        </div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="document.getElementById('${id}').remove()"></button>
+      </div>
+    </div>`;
+    $('#ppmToasts').append(html);
+    setTimeout(() => $(`#${id}`).fadeOut(300, function(){ $(this).remove(); }), 4500);
+
+  }
+
+  function setStepActive(stepNum) {
+    $('.wf-node').removeClass('wf-node--active').css('opacity', '.3');
+    const $node = $(`.wf-node[data-step="${stepNum}"]`);
+    $node.addClass('wf-node--active').css('opacity', '1');
+    $node.find('.wf-icon').css({ background: 'white', color: '#2563eb', borderColor: 'white' });
+    $('.wf-node:not(.wf-node--active) .wf-icon').css({ background: 'rgba(255,255,255,.1)', color: 'rgba(255,255,255,.4)', borderColor: 'rgba(255,255,255,.15)' });
+  }
+
+  function goTo(screenId) {
+    $('.ppm-screen').removeClass('ppm-screen--active');
+    $(`#${screenId}`).addClass('ppm-screen--active');
+    $('.ppm-tab').removeClass('ppm-tab--active').addClass('text-white-50');
+    const $tab = $(`.ppm-tab[data-target="${screenId}"]`);
+    $tab.addClass('ppm-tab--active').removeClass('text-white-50');
+    const stepMap = { 'screen-so': 1, 'screen-pick': 2, 'screen-release': 3, 'screen-delivery': 4 };
+    setStepActive(stepMap[screenId] || 1);
+    $('#' + screenId).show()
+  }
+
+  function enableTab(target) {
+    $(`.ppm-tab[data-target="${target}"]`).prop('disabled', false);
+  }
+
+  function loadOpenOrders() {
+    $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
+      <div class="spinner-border spinner-border-sm me-2"></div>Loading open sales orders…
+    </td></tr>`);
+    $.ajax({
+      url: '/api/orders/open',
+      success(res) {
+        const rows = res.value || res || [];
+        renderSORows(rows);
+        $('#tab-badge-so').text(rows.length);
+      },
+      error() {
+        $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-danger">
+          <i class="bi bi-exclamation-circle d-block mb-2" style="font-size:28px;opacity:.4;"></i>Failed to load. Check SAP connection.
+        </td></tr>`);
+      }
+    });
+  }
+
+
+
+  function renderSORows(rows) {
+    if (!rows.length) {
+      $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
+        <i class="bi bi-inbox d-block mb-2" style="font-size:28px;opacity:.2;"></i>No open sales orders found.
+      </td></tr>`);
+      return;
+    }
+    let html = '';
+    rows.forEach(r => {
+      const lines = r.DocumentLines || [];
+      lines.forEach((ln, i) => {
+        if (ln.LineStatus !== 'bost_Open' && ln.LineStatus !== undefined) return;
+        const openQty = ln.OpenQuantity ?? ln.Quantity ?? 0;
+        if (openQty <= 0) return;
+        html += `<tr class="so-row"
+          data-so-entry="${r.DocEntry}"
+          data-so-num="${r.DocNum}"
+          data-card-code="${r.CardCode||''}"
+          data-card-name="${r.CardName||''}"
+          data-line-num="${ln.LineNum ?? ln.LineNumber ?? i}"
+          data-item-code="${ln.ItemCode||''}"
+          data-item-desc="${(ln.ItemDescription||'').replace(/"/g,'&quot;')}"
+          data-wh="${ln.WarehouseCode||''}"
+          data-open-qty="${openQty}"
+          data-ordered-qty="${ln.Quantity||0}">
+          <td class="text-center"><input type="checkbox" class="form-check-input so-check"></td>
+          <td><a href="/orders/${r.DocEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${r.DocNum}</a></td>
+          <td>
+            <div class="fw-semibold" style="font-size:13px;">${r.CardName||'—'}</div>
+            <small class="text-muted font-monospace">${r.CardCode||''}</small>
+          </td>
+          <td class="text-muted" style="font-size:12px;">${r.DocDueDate ? r.DocDueDate.slice(0,10) : '—'}</td>
+          <td><span class="badge bg-light text-dark border font-monospace">${ln.ItemCode||'—'}</span></td>
+          <td class="text-muted" style="font-size:12px;">${ln.ItemDescription||'—'}</td>
+          <td class="text-end">${ln.Quantity||0}</td>
+          <td class="text-end fw-bold text-primary">${openQty}</td>
+          <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode||'—'}</span></td>
+          <td><span class="badge bg-light text-secondary border">Open</span></td>
+        </tr>`;
+      });
+    });
+    $('#soBody').html(html || `<tr><td colspan="10" class="text-center py-4 text-muted">No open lines found.</td></tr>`);
+    bindSOEvents();
+  }
+
+  function bindSOEvents() {
+    $('#soBody').off('change', '.so-check').on('change', '.so-check', function () {
+      $(this).closest('tr').toggleClass('table-active', this.checked);
+      updateSOSelection();
+    });
+    $('#soSelectAll').off('change').on('change', function () {
+      const checked = this.checked;
+      $('.so-check').prop('checked', checked);
+      $('.so-row').toggleClass('table-active', checked);
+      updateSOSelection();
+    });
+    $('#soBody').off('click', 'td:not(:first-child)').on('click', 'td:not(:first-child)', function () {
+      const $tr = $(this).closest('tr');
+      const $cb = $tr.find('.so-check');
+      $cb.prop('checked', !$cb.prop('checked'));
+      $tr.toggleClass('table-active', $cb.prop('checked'));
+      updateSOSelection();
+    });
+  }
+
+  function updateSOSelection() {
+    const count = $('.so-check:checked').length;
+    $('#soSelectedCount').text(count);
+    $('#btnCreatePickList').prop('disabled', count === 0);
+  }
+
+  function buildPickScreen() {
+    $('#screen-so').hide()
+
+    state.selectedLines = [];
+    state.cardCode = '';
+    state.cardName = '';
+    $('.so-row.table-active').each(function () {
+      const $tr = $(this);
+      const line = {
+        soEntry:  parseInt($tr.data('so-entry')),
+        soNum:    $tr.data('so-num'),
+        cardCode: $tr.data('card-code'),
+        cardName: $tr.data('card-name'),
+        lineNum:  parseInt($tr.data('line-num')),
+        itemCode: $tr.data('item-code'),
+        desc:     $tr.data('item-desc'),
+        wh:       $tr.data('wh'),
+        openQty:  parseFloat($tr.data('open-qty')),
+        pickQty:  parseFloat($tr.data('open-qty')),
+      };
+      state.selectedLines.push(line);
+      if (!state.cardCode) { state.cardCode = line.cardCode; state.cardName = line.cardName; }
+    });
+    renderPickLines();
+    updatePickSummary();
+    enableTab('screen-pick');
+    goTo('screen-pick');
+    const uniqueCards = [...new Set(state.selectedLines.map(l => l.cardCode))];
+    if (uniqueCards.length > 1) {
+      $('#pickBody').before(`<tr><td colspan="7"><div class="alert alert-warning d-flex align-items-center gap-2 m-2 py-2" style="font-size:12.5px;">
+        <i class="bi bi-exclamation-triangle-fill"></i>
+        <span><strong>Warning:</strong> ${uniqueCards.length} different customers selected. SAP requires one customer per pick list.</span>
+      </div></td></tr>`);
+    }
+
+  }
+
+
+
+  function loadPicklistsRelease() {
+    $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
+      <div class="spinner-border spinner-border-sm me-2"></div>Loading released picklists…
+    </td></tr>`);
+    $.ajax({
+      url: '/api/picklists/release',
+      success(res) {
+        const rows = res.value || res || [];
+        renderSORows(rows);
+        $('#tab-badge-so').text(rows.length);
+      },
+      error() {
+        $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-danger">
+          <i class="bi bi-exclamation-circle d-block mb-2" style="font-size:28px;opacity:.4;"></i>Failed to load. Check SAP connection.
+        </td></tr>`);
+      }
+    });
+  }
+
+<!--  Template -->
+  function renderPicklistsRows(rows) {
+    if (!rows.length) {
+      $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
+        <i class="bi bi-inbox d-block mb-2" style="font-size:28px;opacity:.2;"></i>No Released Picklists found.
+      </td></tr>`);
+      return;
+    }
+    let html = '';
+    rows.forEach(r => {
+      const lines = r.DocumentLines || [];
+      lines.forEach((ln, i) => {
+        if (ln.LineStatus !== 'bost_Open' && ln.LineStatus !== undefined) return;
+        const openQty = ln.OpenQuantity ?? ln.Quantity ?? 0;
+        if (openQty <= 0) return;
+        html += `<tr class="so-row"
+          data-so-entry="${r.DocEntry}"
+          data-so-num="${r.DocNum}"
+          data-card-code="${r.CardCode||''}"
+          data-card-name="${r.CardName||''}"
+          data-line-num="${ln.LineNum ?? ln.LineNumber ?? i}"
+          data-item-code="${ln.ItemCode||''}"
+          data-item-desc="${(ln.ItemDescription||'').replace(/"/g,'&quot;')}"
+          data-wh="${ln.WarehouseCode||''}"
+          data-open-qty="${openQty}"
+          data-ordered-qty="${ln.Quantity||0}">
+          <td class="text-center"><input type="checkbox" class="form-check-input so-check"></td>
+          <td><a href="/orders/${r.DocEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${r.DocNum}</a></td>
+          <td>
+            <div class="fw-semibold" style="font-size:13px;">${r.CardName||'—'}</div>
+            <small class="text-muted font-monospace">${r.CardCode||''}</small>
+          </td>
+          <td class="text-muted" style="font-size:12px;">${r.DocDueDate ? r.DocDueDate.slice(0,10) : '—'}</td>
+          <td><span class="badge bg-light text-dark border font-monospace">${ln.ItemCode||'—'}</span></td>
+          <td class="text-muted" style="font-size:12px;">${ln.ItemDescription||'—'}</td>
+          <td class="text-end">${ln.Quantity||0}</td>
+          <td class="text-end fw-bold text-primary">${openQty}</td>
+          <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode||'—'}</span></td>
+          <td><span class="badge bg-light text-secondary border">Open</span></td>
+        </tr>`;
+      });
+    });
+    $('#soBody').html(html || `<tr><td colspan="10" class="text-center py-4 text-muted">No open lines found.</td></tr>`);
+    bindSOEvents();
+  }
+
+
+  function renderPickLines() {
+    let html = '';
+    state.selectedLines.forEach((ln, i) => {
+      html += `<tr>
+        <td><a href="/orders/${ln.soEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.soNum}</a></td>
+        <td><span class="badge bg-light text-dark border font-monospace">${ln.itemCode}</span></td>
+        <td class="text-muted" style="font-size:12px;">${ln.desc}</td>
+        <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.wh}</span></td>
+        <td class="text-end">${ln.openQty}</td>
+        <td class="text-end"><input type="number" class="form-control form-control-sm ppm-qty-input pick-qty-input" data-idx="${i}" data-max="${ln.openQty}" value="${ln.pickQty}" min="0.0001" max="${ln.openQty}" step="0.0001"></td>
+        <td class="text-center"><button class="btn btn-sm btn-outline-danger py-0 px-2 btn-remove-pick" data-idx="${i}"><i class="bi bi-x"></i></button></td>
+      </tr>`;
+    });
+    $('#pickBody').html(html);
+    $('#pickBody').off('input', '.pick-qty-input').on('input', '.pick-qty-input', function () {
+      const idx = parseInt($(this).data('idx'));
+      const max = parseFloat($(this).data('max'));
+      const val = parseFloat($(this).val()) || 0;
+      state.selectedLines[idx].pickQty = val;
+      $(this).toggleClass('over', val > max).toggleClass('exact', val === max && val > 0);
+      updatePickSummary();
+    });
+    $('#pickBody').off('click', '.btn-remove-pick').on('click', '.btn-remove-pick', function () {
+      state.selectedLines.splice(parseInt($(this).data('idx')), 1);
+      renderPickLines();
+      updatePickSummary();
+    });
+  }
+
+  function updatePickSummary() {
+    const orders = new Set(state.selectedLines.map(l => l.soEntry));
+    const totalQty = state.selectedLines.reduce((s, l) => s + (l.pickQty || 0), 0);
+    $('#sumOrders').text(orders.size);
+    $('#sumLines').text(state.selectedLines.length);
+    $('#sumQty').text(totalQty.toLocaleString());
+    $('#pickLineCount').text(state.selectedLines.length);
+    $('#tab-badge-pick').text(state.selectedLines.length);
+  }
+
+  function confirmPickList() {
+    if (!state.selectedLines.length) { toast('No lines to pick.', 'danger'); return; }
+    const uniqueCards = [...new Set(state.selectedLines.map(l => l.cardCode))];
+    if (uniqueCards.length > 1) { toast(`Pick list must be ONE customer only. Found: ${uniqueCards.join(', ')}`, 'danger'); return; }
+    const pickDate = $('#pickDate').val() || new Date().toISOString().split('T')[0];
+    const lines = state.selectedLines.map(ln => ({ OrderEntry: ln.soEntry, OrderRowID: ln.lineNum, ReleasedQuantity: ln.pickQty, BaseObjectType: 17 }));
+    const payload = { PickDate: pickDate, PickListsLines: lines };
+    $('#btnConfirmPickList').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Creating…');
+    $.ajax({
+      url: '/api/picklists',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify(payload),
+      success(res) {
+        state.pickListId = res.Absoluteentry || res.AbsoluteEntry || res.id;
+        state.pickLines = state.selectedLines.map(ln => ({ ...ln, pickedQty: ln.pickQty }));
+        buildReleaseScreen();
+        enableTab('screen-release');
+        goTo('screen-release');
+        toast(`Pick List #${state.pickListId} created & released!`, 'success');
+      },
+      error(xhr) {
+        const msg = xhr.responseJSON?.error?.message?.value;
+
+        let msgValue = ''
+        if (typeof(msg) === "string") {
+          try {
+            msgValue = JSON.parse(msg)?.error?.message || msg;
+          } catch (e) {
+            msgValue = msg;
+          }
+        } else {
+          msgValue = msg
+        }
+
+        toast(msgValue, 'danger');
+
+      },
+      complete() {
+        $('#btnConfirmPickList').prop('disabled', false).html('<i class="bi bi-send me-1"></i>Create &amp; Release Pick List');
+      }
+    });
+  }
+
+  function buildReleaseScreen() {
+    let html = '';
+    state.pickLines.forEach((ln, i) => {
+      html += `<tr>
+        <td><a href="/orders/${ln.soEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.soNum}</a></td>
+        <td><span class="badge bg-light text-dark border font-monospace">${ln.itemCode}</span></td>
+        <td class="text-muted" style="font-size:12px;">${ln.desc}</td>
+        <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.wh}</span></td>
+        <td class="text-end">${ln.pickQty}</td>
+        <td class="text-end"><input type="number" class="form-control form-control-sm ppm-qty-input picked-qty-input" data-idx="${i}" data-max="${ln.pickQty}" value="${ln.pickQty}" min="0" max="${ln.pickQty}" step="0.0001"></td>
+        <td class="text-center"><span class="badge text-bg-success pick-line-status" data-idx="${i}">Picked</span></td>
+      </tr>`;
+    });
+    $('#releaseBody').html(html);
+    $('#tab-badge-release').text(state.pickLines.length);
+    $('#releaseBody').off('input', '.picked-qty-input').on('input', '.picked-qty-input', function () {
+      const idx = parseInt($(this).data('idx'));
+      const max = parseFloat($(this).data('max'));
+      const val = parseFloat($(this).val()) || 0;
+      state.pickLines[idx].pickedQty = val;
+      $(this).toggleClass('over', val > max).toggleClass('exact', val === max);
+      const map = { picked: ['text-bg-success', 'Picked'], partial: ['text-bg-warning', 'Partial'], released: ['text-bg-primary', 'Released'] };
+      const key = val >= max ? 'picked' : val > 0 ? 'partial' : 'released';
+      $(`.pick-line-status[data-idx="${idx}"]`).attr('class', `badge ${map[key][0]} pick-line-status`).data('idx', idx).text(map[key][1]);
+    });
+  }
+
+  function confirmPicked() {
+    if (state.pickListId) {
+      const patchLines = state.pickLines.map(ln => ({ OrderEntry: ln.soEntry, OrderRowID: ln.lineNum, PickedQuantity: ln.pickedQty }));
+      $.ajax({ url: `/api/picklists/${state.pickListId}`, method: 'PATCH', contentType: 'application/json', data: JSON.stringify({ PickListsLines: patchLines }), error() { console.warn('Pick list PATCH failed'); } });
+    }
+    buildDeliveryScreen();
+    enableTab('screen-delivery');
+    goTo('screen-delivery');
+  }
+
+  function buildDeliveryScreen() {
+    state.deliveryLines = state.pickLines.filter(ln => (ln.pickedQty || 0) > 0).map(ln => ({ baseEntry: ln.soEntry, baseLine: ln.lineNum, itemCode: ln.itemCode, desc: ln.desc, wh: ln.wh, qty: ln.pickedQty }));
+    let html = '';
+    state.deliveryLines.forEach(ln => {
+      html += `<tr>
+        <td><a href="/orders/${ln.baseEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.baseEntry}</a></td>
+        <td class="text-muted" style="font-size:11px;">${ln.baseLine}</td>
+        <td><span class="badge bg-light text-dark border font-monospace">${ln.itemCode}</span></td>
+        <td class="text-muted" style="font-size:12px;">${ln.desc}</td>
+        <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.wh}</span></td>
+        <td class="text-end fw-bold text-success">${ln.qty}</td>
+      </tr>`;
+    });
+    $('#deliveryBody').html(html);
+    $('#dvCardName').val(state.cardName);
+    $('#tab-badge-delivery').text(state.deliveryLines.length);
+  }
+
+  function postDelivery() {
+    if (!state.deliveryLines.length) { toast('No lines to deliver.', 'danger'); return; }
+    const docLines = state.deliveryLines.map(ln => ({ BaseType: 17, BaseEntry: ln.baseEntry, BaseLine: ln.baseLine, Quantity: ln.qty, WarehouseCode: ln.wh }));
+    const payload = { CardCode: state.cardCode, DocDate: $('#dvDocDate').val(), DocDueDate: $('#dvDocDueDate').val(), Comments: $('#dvComments').val(), DocumentLines: docLines };
+    $('#btnPostDelivery').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Posting…');
+    $.ajax({
+      url: '/api/deliveries',
+      method: 'POST',
+      contentType: 'application/json',
+      data: JSON.stringify(payload),
+      success(res) {
+        const dnNum = res.DocNum || res.DocEntry || '—';
+        const dnEntry = res.DocEntry || '';
+        $('#newDnNum').text(dnNum);
+        $('#newDnLink').attr('href', `/deliveries/${dnEntry}`);
+        $('#deliveryResult').show();
+        $('#btnPostDelivery').hide();
+        toast(`Delivery #${dnNum} posted successfully!`, 'success');
+      },
+      error(xhr) {
+        const msg = xhr.responseJSON?.error?.message?.value || 'SAP rejected the delivery.';
+        toast(msg, 'danger');
+        $('#btnPostDelivery').prop('disabled', false).html('<i class="bi bi-truck me-1"></i>Post Delivery');
+      }
+    });
+  }
+
+  function bindSearch() {
+    $('#soSearch').on('input', function () {
+      const q = $(this).val().toLowerCase();
+      $('#soBody tr.so-row').each(function () {
+        $(this).toggle(!q || $(this).text().toLowerCase().includes(q));
+      });
+    });
+  }
+
+  function reset() {
+    state.selectedLines = [];
+    state.pickListId    = null;
+    state.pickLines     = [];
+    state.deliveryLines = [];
+    state.cardCode      = '';
+    state.cardName      = '';
+    $('#deliveryResult').hide();
+    $('#btnPostDelivery').show().prop('disabled', false).html('<i class="bi bi-truck me-1"></i>Post Delivery');
+    $('.ppm-tab').prop('disabled', false);
+    goTo('screen-so');
+    loadOpenOrders();
+  }
+
+  function init() {
+    $(document).on('click', '.ppm-tab:not(:disabled)', function () {
+      const target = $(this).data('target');
+      if (target) goTo(target);
+    });
+    $('#btnCreatePickList').on('click', buildPickScreen);
+    $('#btnRefreshSO').on('click', loadOpenOrders);
+    $('#btnConfirmPickList').on('click', confirmPickList);
+    $('#btnConfirmPicked').on('click', confirmPicked);
+    $('#btnPostDelivery').on('click', postDelivery);
+    bindSearch();
+    loadOpenOrders();
+    setStepActive(1);
+  }
+
+  return { init, goTo, reset };
+
+})();
+
+$(function () { PPM.init(); });
+</script>
+{% endblock %}

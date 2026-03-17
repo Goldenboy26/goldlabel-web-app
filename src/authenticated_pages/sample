@@ -1,0 +1,2125 @@
+ {% for page in pages %}
+  <tr>
+    <td>{{ page.id }}</td>
+    <td>
+      {% if page.is_active %}
+      <span class="badge bg-success">Active</span>
+      {% else %}
+      <span class="badge bg-danger">Inactive</span>
+      {% endif %}
+    </td>
+    <td>
+      <button
+        class="btn btn-sm btn-danger"
+        onclick="deletePage({{ page.id }})"
+      >
+        <i class="fas fa-trash"></i>
+      </button>
+    </td>
+  </tr>
+  {% endfor %}
+
+
+#query
+/b1s/v2/Orders(3246)?$select=DocEntry,CardCode&$expand=DocumentLines($select=ItemCode,Quantity,Price)
+
+
+#fast query
+import httpx
+import asyncio
+
+async with httpx.AsyncClient() as client:
+    tasks = [client.get(url) for url in urls]
+    responses = await asyncio.gather(*tasks)
+
+
+  # Test
+   # def test_connection(self) -> Dict[str, Any]:
+    #     result = {
+    #         "success": False,
+    #         "message": "",
+    #         "details": {}
+    #     }
+    #
+    #     print(self.login())
+    #     try:
+    #         if True:
+    #             result["success"] = True
+    #             result["message"] = "Successfully connected to SAP Service Layer"
+    #             result["details"] = {
+    #                 "base_url": self.base_url,
+    #                 "companydb": (self.companydb[:3] + "***") if self.companydb else None,
+    #                 "username": (self.username[:2] + "***") if self.username else None
+    #             }
+    #             self.logout()
+    #         else:
+    #             result["message"] = "Failed to authenticate with SAP Service Layer"
+    #             result["details"] = {
+    #                 "base_url": self.base_url,
+    #                 "companydb": (self.companydb[:3] + "***") if self.companydb else None,
+    #                 "username": (self.username[:2] + "***") if self.username else None
+    #             }
+    #     except Exception as e:
+    #         logger.exception("SAP test_connection failed: %s", e)
+    #         result["message"] = "Connection error"
+    #
+    #     return result
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+    ============================= create sales order  v1   =============================
+    {% extends 'layout/layout.html' %}
+{% block title %}Create Sales Order{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <!-- Page Header -->
+  <div class="content-header" style="background: linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%); padding:18px 24px; margin-bottom:0;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Sales Module</small>
+          <h4 class="m-0 text-white fw-bold">Create Sales Order</h4>
+        </div>
+        <div class="d-flex gap-2 flex-wrap">
+          <a href="/orders" class="btn btn-sm btn-outline-light">
+            <i class="bi bi-list-ul me-1"></i>All Orders
+          </a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-0">
+    <div class="container-fluid pt-3">
+
+      <form method="POST" action="/orders/create">
+
+      <div class="row g-3">
+
+        <!-- LEFT: Document Info -->
+        <div class="col-lg-12">
+          <div class="card shadow-sm border-0 h-100">
+            <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-file-earmark-text text-primary fs-5"></i>
+              <span class="fw-semibold">Document Information</span>
+            </div>
+
+            <div class="card-body">
+              <div class="row g-3">
+
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Code *</label>
+                  <input name="CardCode" class="form-control" required>
+                </div>
+
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Name</label>
+                  <input name="CardName" class="form-control">
+                </div>
+
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Posting Date *</label>
+                  <input type="date" name="DocDate" class="form-control" required>
+                </div>
+
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Delivery Date *</label>
+                  <input type="date" name="DocDueDate" class="form-control" required>
+                </div>
+
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">TIN</label>
+                  <input name="LicTradNum" class="form-control">
+                </div>
+
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Sales Person</label>
+                  <input name="SalesPersonCode" class="form-control">
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label text-muted small mb-1">Ship-To Address</label>
+                  <input name="Address" class="form-control">
+                </div>
+
+                <div class="col-12">
+                  <label class="form-label text-muted small mb-1">Remarks</label>
+                  <textarea name="Comments" class="form-control"></textarea>
+                </div>
+
+              </div>
+            </div>
+          </div>
+        </div>
+
+
+        <!-- Document Lines -->
+        <div class="col-12">
+          <div class="card shadow-sm border-0">
+
+            <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-table text-primary fs-5"></i>
+              <span class="fw-semibold">Document Lines</span>
+              <button type="button" class="btn btn-sm btn-outline-primary ms-auto" onclick="addRow()">
+                <i class="bi bi-plus"></i> Add Row
+              </button>
+            </div>
+
+            <div class="card-body p-0">
+              <div class="table-responsive">
+
+                <table class="table table-hover mb-0" id="itemsTable">
+
+                  <thead style="background:#f8f9fa;">
+                    <tr>
+                      <th class="ps-3">#</th>
+                      <th>Item Code *</th>
+                      <th>Description</th>
+                      <th class="text-end">Qty *</th>
+                      <th class="text-end">Unit Price</th>
+                      <th>Warehouse *</th>
+                      <th class="text-end pe-3">Line Total</th>
+                    </tr>
+                  </thead>
+
+                  <tbody id="itemsBody">
+
+                    <tr>
+                      <td class="ps-3">0</td>
+
+                      <td>
+                        <input name="ItemCode[]" class="form-control" required>
+                      </td>
+
+                      <td>
+                        <input name="ItemDescription[]" class="form-control">
+                      </td>
+
+                      <td>
+                        <input type="number" step="0.01" name="Quantity[]" class="form-control text-end qty">
+                      </td>
+
+                      <td>
+                        <input type="number" step="0.01" name="Price[]" class="form-control text-end price">
+                      </td>
+
+                      <td>
+                        <input name="WarehouseCode[]" class="form-control" required>
+                      </td>
+
+                      <td class="text-end pe-3 lineTotal">0.00</td>
+
+                    </tr>
+
+                  </tbody>
+
+                </table>
+
+              </div>
+            </div>
+
+          </div>
+        </div>
+
+         <!-- RIGHT: Actions -->
+        <div class="col-4 offset-8">
+
+            <div class="card shadow-sm border-0 mb-3" style="background:linear-gradient(135deg,#1e3a5f,#1d4ed8);">
+              <div class="card-body text-white">
+
+                <div class="small text-white-50 mb-1">Document Total</div>
+                <div class="fs-3 fw-bold" id="docTotal">0.00</div>
+
+                <button type="submit" class="btn btn-warning w-100 mt-3 fw-semibold">
+                  <i class="bi bi-check-circle me-1"></i> Create Sales Order
+                </button>
+
+              </div>
+            </div>
+        </div>
+
+      </div>
+
+      </form>
+
+    </div>
+  </section>
+
+</div>
+
+{% endblock %}
+
+{% block script %}
+
+<script>
+
+function addRow(){
+
+    let table = document.getElementById("itemsBody")
+    let rowCount = table.rows.length
+
+    let row = table.insertRow()
+
+    row.innerHTML = `
+        <td class="ps-3">${rowCount}</td>
+        <td><input name="ItemCode[]" class="form-control" required></td>
+        <td><input name="ItemDescription[]" class="form-control"></td>
+        <td><input type="number" step="0.01" name="Quantity[]" class="form-control text-end qty"></td>
+        <td><input type="number" step="0.01" name="Price[]" class="form-control text-end price"></td>
+        <td><input name="WarehouseCode[]" class="form-control" required></td>
+        <td class="text-end pe-3 lineTotal">0.00</td>
+    `
+}
+
+document.addEventListener('input', function(){
+
+    let qty = document.querySelectorAll('.qty')
+    let price = document.querySelectorAll('.price')
+    let totals = document.querySelectorAll('.lineTotal')
+
+    let docTotal = 0
+
+    for(let i=0;i<qty.length;i++){
+
+        let q = parseFloat(qty[i].value) || 0
+        let p = parseFloat(price[i].value) || 0
+
+        let total = q * p
+
+        totals[i].innerText = total.toFixed(2)
+
+        docTotal += total
+    }
+
+    document.getElementById("docTotal").innerText = docTotal.toFixed(2)
+
+})
+
+</script>
+
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+====================== create sales order v2 ====================
+{% extends 'layout/layout.html' %}
+{% block title %}Create Sales Order{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+
+  {# ══════════════════════════════════════════════
+     PAGE HEADER  —  SAP B1 Workflow breadcrumb
+  ══════════════════════════════════════════════ #}
+  <div class="so-page-header">
+    <div class="container-fluid">
+      <div class="d-flex align-items-start justify-content-between gap-3 flex-wrap">
+
+        <div>
+          <div class="so-breadcrumb">
+            <span>Sales</span>
+            <i class="bi bi-chevron-right"></i>
+            <span>Orders</span>
+            <i class="bi bi-chevron-right"></i>
+            <span class="active">Create</span>
+          </div>
+          <h1 class="so-title">
+            <i class="bi bi-plus-circle-fill"></i>
+            Create Sales Order
+          </h1>
+        </div>
+
+        {# SAP B1 workflow steps  (Problem 4) #}
+        <div class="so-workflow-steps">
+          {% set wf = [
+            ('1','Sales Order',   'receipt',         True),
+            ('2','Pick List',     'clipboard-check', False),
+            ('3','Delivery Note', 'truck',           False),
+            ('4','A/R Invoice',   'receipt-cutoff',  False),
+          ] %}
+          {% for num, label, icon, active in wf %}
+            <div class="so-step {% if active %}so-step--active{% endif %}">
+              <div class="so-step__bubble">
+                <i class="bi bi-{{ icon }}"></i>
+              </div>
+              <span class="so-step__label">{{ num }}. {{ label }}</span>
+            </div>
+            {% if not loop.last %}<div class="so-step__connector"></div>{% endif %}
+          {% endfor %}
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  {# ══════════════════════════════════════════════
+     SERVER-SIDE ERROR FLASH
+  ══════════════════════════════════════════════ #}
+  {% if error %}
+  <div class="container-fluid pt-3">
+    <div class="alert alert-danger border-0 d-flex align-items-center gap-2 shadow-sm">
+      <i class="bi bi-exclamation-octagon-fill fs-5 flex-shrink-0"></i>
+      <div><strong>SAP Error:</strong> {{ error }}</div>
+      <button type="button" class="btn-close ms-auto" data-bs-dismiss="alert"></button>
+    </div>
+  </div>
+  {% endif %}
+
+  {# ══════════════════════════════════════════════
+     MAIN FORM
+  ══════════════════════════════════════════════ #}
+  <div class="container-fluid py-3">
+    <form id="soForm" method="POST" action="{{ url_for('create_order_detail') }}"
+          novalidate autocomplete="off">
+
+      <div class="row g-3">
+
+        {# ─────────────────────────────────────────
+           LEFT COLUMN  (8/12)
+        ───────────────────────────────────────── #}
+        <div class="col-xl-8">
+
+          <div class="so-card mb-3">
+            <div class="so-card__header">
+              <div class="so-card__title">
+                <div class="so-card__icon so-card__icon--blue">
+                  <i class="bi bi-person-lines-fill"></i>
+                </div>
+                Customer
+                <span id="badgeCustomerOk" class="so-badge so-badge--green" style="display:none">
+                  <i class="bi bi-check2"></i> Selected
+                </span>
+              </div>
+              <button type="button" class="btn so-btn-search" id="btnOpenCustomer">
+                <i class="bi bi-search"></i>
+                Search Customer
+              </button>
+            </div>
+
+            <div class="so-card__body">
+              <div class="row g-3">
+
+                {# CardCode — readonly, filled by modal #}
+                <div class="col-sm-4">
+                  <label class="so-label">
+                    Customer Code <span class="text-danger">*</span>
+                  </label>
+                  <div class="input-group input-group-sm">
+                    <input id="fCardCode" name="CardCode"
+                           class="form-control font-monospace"
+                           value="{{ form.CardCode | default('') }}"
+                           placeholder="Select…" readonly required>
+                    <button type="button" class="btn btn-outline-primary btn-sm"
+                            onclick="CustomerModal.open()" tabindex="-1">
+                      <i class="bi bi-search"></i>
+                    </button>
+                  </div>
+                  <div class="invalid-feedback">Customer required.</div>
+                </div>
+
+                {# CardName — readonly, filled by modal #}
+                <div class="col-sm-8">
+                  <label class="so-label">Customer Name</label>
+                  {# Null-safe: | default('', true) prevents None crash #}
+                  <input id="fCardName" name="CardName"
+                         class="form-control form-control-sm"
+                         value="{{ form.CardName | default('', true) }}"
+                         placeholder="Auto-filled" readonly>
+                </div>
+
+                {# TIN — filled by modal, user can still edit #}
+                <div class="col-sm-4">
+                  <label class="so-label">TIN / Tax ID</label>
+                  <input id="fLicTradNum" name="LicTradNum"
+                         class="form-control form-control-sm"
+                         value="{{ form.LicTradNum | default('', true) }}"
+                         placeholder="Auto-filled">
+                </div>
+
+                <div class="col-sm-4">
+                  <label class="so-label">Phone</label>
+                  <input id="fPhone" name="Phone1"
+                         class="form-control form-control-sm"
+                         value="{{ form.Phone1 | default('', true) }}"
+                         placeholder="Auto-filled" readonly>
+                </div>
+
+                <div class="col-sm-4">
+                  <label class="so-label">Email</label>
+                  <input id="fEmail" name="Email"
+                         class="form-control form-control-sm"
+                         value="{{ form.Email | default('', true) }}"
+                         placeholder="Auto-filled" readonly>
+                </div>
+
+                {# Address — filled by modal #}
+                <div class="col-12">
+                  <label class="so-label">Ship-To Address</label>
+                  <textarea id="fAddress" name="Address"
+                            class="form-control form-control-sm" rows="2"
+                            placeholder="Auto-filled from customer record"
+                            >{{ form.Address | default('', true) }}</textarea>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          {# ── CARD 2: Document Details ─────────── #}
+          <div class="so-card mb-3">
+            <div class="so-card__header">
+              <div class="so-card__title">
+                <div class="so-card__icon so-card__icon--slate">
+                  <i class="bi bi-calendar3"></i>
+                </div>
+                Document Details
+              </div>
+            </div>
+            <div class="so-card__body">
+              <div class="row g-3">
+
+                <div class="col-sm-4">
+                  <label class="so-label">
+                    Posting Date <span class="text-danger">*</span>
+                  </label>
+                  <input type="date" name="DocDate" id="fDocDate"
+                         class="form-control form-control-sm" required
+                         value="{{ form.DocDate | default(today, true) }}">
+                  <div class="invalid-feedback">Required.</div>
+                </div>
+
+                <div class="col-sm-4">
+                  <label class="so-label">
+                    Delivery Date <span class="text-danger">*</span>
+                  </label>
+                  <input type="date" name="DocDueDate" id="fDocDueDate"
+                         class="form-control form-control-sm" required
+                         value="{{ form.DocDueDate | default('', true) }}">
+                  <div class="invalid-feedback">Required.</div>
+                </div>
+
+                <div class="col-sm-4">
+                  <label class="so-label">Sales Person</label>
+                  {# Null-safe numeric: | default('', true) #}
+                  <input name="SalesPersonCode"
+                         class="form-control form-control-sm"
+                         value="{{ form.SalesPersonCode | default('', true) }}"
+                         placeholder="Code (optional)">
+                </div>
+
+                <div class="col-12">
+                  <label class="so-label">Remarks</label>
+                  <textarea name="Comments"
+                            class="form-control form-control-sm" rows="2"
+                            placeholder="Optional…">{{ form.Comments | default('', true) }}</textarea>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          {# ── CARD 3: Document Lines  (Problem 2) ─ #}
+          <div class="so-card">
+            <div class="so-card__header">
+              <div class="so-card__title">
+                <div class="so-card__icon so-card__icon--green">
+                  <i class="bi bi-table"></i>
+                </div>
+                Document Lines
+                <span class="so-badge so-badge--gray" id="linesCountBadge">0 items</span>
+              </div>
+              {# PROBLEM 2 — trigger button #}
+              <button type="button" class="btn so-btn-add" id="btnAddItem"
+                      onclick="ItemModal.open()">
+                <i class="bi bi-plus-lg"></i>
+                Add Item
+              </button>
+            </div>
+
+            {# Empty state #}
+            <div id="linesEmpty" class="so-empty-state">
+              <i class="bi bi-box-seam"></i>
+              <p>No items added yet</p>
+              <button type="button" class="btn so-btn-add btn-sm"
+                      onclick="ItemModal.open()">
+                <i class="bi bi-plus-lg me-1"></i>Add First Item
+              </button>
+            </div>
+
+            {# Lines table — hidden until rows exist #}
+            <div id="linesTableWrap" style="display:none">
+              <div class="table-responsive">
+                <table class="table so-lines-table" id="linesTable">
+                  <thead>
+                    <tr>
+                      <th class="col-num">#</th>
+                      <th class="col-code">Item Code</th>
+                      <th class="col-desc">Description</th>
+                      <th class="col-qty text-end">Qty</th>
+                      <th class="col-uom text-center">UOM</th>
+                      <th class="col-price text-end">Unit Price</th>
+                      <th class="col-wh text-center">Warehouse</th>
+                      <th class="col-total text-end">Line Total</th>
+                      <th class="col-action"></th>
+                    </tr>
+                  </thead>
+                  <tbody id="linesBody">
+                    {# Null-safe server-re-render pattern (Problem 3)
+                       Used when form is re-submitted with validation errors #}
+                    {% if form_lines %}
+                      {% for ln in form_lines %}
+                      {#
+                        Each attribute uses | default('', true) so null values
+                        from SAP don't break the template with UndefinedError.
+                        Numeric fields use | default(0) | float
+                      #}
+                      <tr class="so-line-row" data-key="{{ loop.index0 }}">
+                        <td class="col-num text-muted">{{ loop.index }}</td>
+                        <td class="col-code">
+                          <input type="text" name="ItemCode[]"
+                                 class="form-control form-control-sm font-monospace line-code"
+                                 value="{{ ln.ItemCode | default('', true) }}" required>
+                        </td>
+                        <td class="col-desc">
+                          <input type="text" name="ItemDescription[]"
+                                 class="form-control form-control-sm line-desc"
+                                 value="{{ ln.ItemDescription | default('', true) }}">
+                        </td>
+                        <td class="col-qty">
+                          <input type="number" name="Quantity[]"
+                                 class="form-control form-control-sm text-end line-qty"
+                                 value="{{ ln.Quantity | default(1) | float }}"
+                                 min="0.0001" step="0.0001" required>
+                        </td>
+                        <td class="col-uom">
+                          <input type="text" name="UomCode[]"
+                                 class="form-control form-control-sm text-center line-uom"
+                                 value="{{ ln.UomCode | default('PCS', true) }}">
+                        </td>
+                        <td class="col-price">
+                          <input type="number" name="Price[]"
+                                 class="form-control form-control-sm text-end line-price"
+                                 value="{{ ln.Price | default(0) | float }}"
+                                 min="0" step="0.01">
+                        </td>
+                        <td class="col-wh">
+                          <input type="text" name="WarehouseCode[]"
+                                 class="form-control form-control-sm text-center line-wh"
+                                 value="{{ ln.WarehouseCode | default('', true) }}" required>
+                        </td>
+                        <td class="col-total text-end line-total fw-semibold">
+                          {{ "₱ {:,.2f}".format(
+                            (ln.Quantity | default(1) | float) *
+                            (ln.Price    | default(0) | float)
+                          ) }}
+                        </td>
+                        <td class="col-action text-center">
+                          <button type="button" class="btn-remove-line"
+                                  title="Remove">
+                            <i class="bi bi-x-circle-fill"></i>
+                          </button>
+                        </td>
+                      </tr>
+                      {% endfor %}
+                    {% endif %}
+                  </tbody>
+                  <tfoot id="linesFoot">
+                    <tr>
+                      <td colspan="7" class="text-end fw-semibold" style="font-size:12px;">
+                        <span class="text-muted fw-normal" id="footCount">0 item(s) ·</span>
+                        SUBTOTAL
+                      </td>
+                      <td class="text-end fw-bold text-primary" id="footTotal"
+                          style="font-size:15px;">₱ 0.00</td>
+                      <td></td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+          {# /Card 3 #}
+
+        </div>
+        {# /LEFT COLUMN #}
+
+        {# ─────────────────────────────────────────
+           RIGHT COLUMN  (4/12)
+        ───────────────────────────────────────── #}
+        <div class="col-xl-4">
+
+          {# Total Summary #}
+          <div class="so-totals-card mb-3">
+            <div class="so-totals-card__label">ORDER TOTAL</div>
+            <div class="so-totals-card__amount" id="summaryTotal">₱ 0.00</div>
+            <div class="so-totals-card__breakdown">
+              <div class="so-totals-card__row">
+                <span>Items</span>
+                <span id="summaryCount">0</span>
+              </div>
+              <div class="so-totals-card__row">
+                <span>Subtotal</span>
+                <span id="summarySubtotal">₱ 0.00</span>
+              </div>
+              <div class="so-totals-card__row">
+                <span>VAT (12%)</span>
+                <span id="summaryVat">₱ 0.00</span>
+              </div>
+            </div>
+          </div>
+
+          {# Submit actions #}
+          <div class="so-card mb-3">
+            <div class="so-card__body" style="padding:.875rem 1rem;">
+              <div class="d-grid gap-2">
+                <button type="submit" class="btn so-btn-submit" id="btnSubmit">
+                  <i class="bi bi-check-circle-fill me-1"></i>
+                  Create Sales Order
+                </button>
+                <a href="{{ url_for('orders_list') }}" class="btn btn-outline-secondary btn-sm">
+                  <i class="bi bi-x me-1"></i>Cancel
+                </a>
+              </div>
+            </div>
+          </div>
+
+          {# SAP B1 workflow guide  (Problem 4) #}
+          <div class="so-card">
+            <div class="so-card__header" style="padding-bottom:.5rem;">
+              <div class="so-card__title" style="font-size:12px;">
+                <i class="bi bi-diagram-3 text-primary me-1"></i>
+                NEXT STEPS AFTER SAVING
+              </div>
+            </div>
+            <div class="so-card__body">
+              <div class="so-workflow-guide">
+
+                <div class="so-wf-step so-wf-step--done">
+                  <div class="so-wf-step__dot"></div>
+                  <div class="so-wf-step__content">
+                    <div class="so-wf-step__title">Sales Order</div>
+                    <div class="so-wf-step__desc">You are creating this now.</div>
+                  </div>
+                </div>
+
+                <div class="so-wf-step">
+                  <div class="so-wf-step__dot"></div>
+                  <div class="so-wf-step__content">
+                    <div class="so-wf-step__title">Generate Pick List</div>
+                    <div class="so-wf-step__desc">
+                      Warehouse staff create a pick list.
+                      Status: <em>Released → Picked → Closed</em>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="so-wf-step">
+                  <div class="so-wf-step__dot"></div>
+                  <div class="so-wf-step__content">
+                    <div class="so-wf-step__title">Create Delivery Note</div>
+                    <div class="so-wf-step__desc">
+                      ODLN created. Inventory is reduced.
+                    </div>
+                  </div>
+                </div>
+
+                <div class="so-wf-step">
+                  <div class="so-wf-step__dot"></div>
+                  <div class="so-wf-step__content">
+                    <div class="so-wf-step__title">Generate A/R Invoice</div>
+                    <div class="so-wf-step__desc">
+                      Final billing document sent to customer.
+                    </div>
+                  </div>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+        </div>
+        {# /RIGHT COLUMN #}
+
+      </div>
+      {# /row #}
+
+    </form>
+  </div>
+
+</div>
+{# /content-wrapper #}
+
+
+{# ══════════════════════════════════════════════════════════════
+   PROBLEM 1 — CUSTOMER SEARCH MODAL
+   ─────────────────────────────────────────────────────────────
+   Layout:  modal-xl, scrollable
+   Data:    Server-rendered rows (Jinja2) OR AJAX via /api/customers
+   Click:   data-* attrs → _populateForm() → fields auto-fill
+══════════════════════════════════════════════════════════════ #}
+<div class="modal fade" id="modalCustomer" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content so-modal">
+
+      <div class="so-modal__header">
+        <div>
+          <h5 class="so-modal__title">
+            <i class="bi bi-people-fill me-2"></i>Customer Search
+          </h5>
+          <small style="opacity:.65;">Click any row to select and auto-populate the form</small>
+        </div>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal"></button>
+      </div>
+
+      {# Search bar #}
+      <div class="so-modal__search-bar">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0">
+            <i class="bi bi-search" style="font-size:13px;color:#94a3b8;"></i>
+          </span>
+          <input type="text" id="customerSearchQ"
+                 class="form-control border-start-0 ps-0"
+                 placeholder="Search by code, name, TIN…"
+                 autocomplete="off">
+          <button class="btn btn-primary" id="btnCustomerSearch">Search</button>
+        </div>
+      </div>
+
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table id="dtCustomer"
+                 class="table so-modal__table" style="font-size:13px;">
+            <thead>
+              <tr>
+                <th style="width:120px;">Code</th>
+                <th>Name</th>
+                <th>Address</th>
+                <th style="width:130px;">TIN</th>
+                <th style="width:105px;">Phone</th>
+                <th style="width:110px;text-align:right;">Balance</th>
+              </tr>
+            </thead>
+            <tbody id="dtCustomerBody">
+              {# ─────────────────────────────────────────────────────────
+                 JINJA2 NULL-SAFE SERVER-RENDER (Problem 3)
+
+                 Patterns used:
+                   c.CardCode    | default('—', true)      → blank/null → '—'
+                   c.CardName    | default('N/A', true)    → blank/null → 'N/A'
+                   c.Balance     | default(0) | float      → null → 0.0
+                   c.LicTradNum  | default('N/A', true)    → null → 'N/A'
+                   c.BillToAddress | default(c.Address) | default('N/A', true)
+                     → tries BillToAddress first, falls back to Address,
+                       then 'N/A' if both are null
+
+                 NOTE: data-* attributes must escape quotes using | e
+                 ───────────────────────────────────────────────────────── #}
+              {% if customers %}
+                {% for c in customers %}
+                <tr class="so-customer-row"
+                    data-code="{{ c.CardCode | default('') | e }}"
+                    data-name="{{ c.CardName | default('') | e }}"
+                    data-address="{{ c.BillToAddress | default(c.Address) | default('') | e }}"
+                    data-tin="{{ c.LicTradNum | default('') | e }}"
+                    data-phone="{{ c.Phone1 | default('') | e }}"
+                    data-email="{{ c.EmailAddress | default('') | e }}">
+
+                  <td>
+                    <code class="so-code-badge so-code-badge--blue">
+                      {{ c.CardCode | default('—', true) }}
+                    </code>
+                  </td>
+                  <td class="fw-medium">
+                    {# Null-safe: | default('N/A', true) — the `true` flag
+                       catches both None AND empty string #}
+                    {{ c.CardName | default('N/A', true) }}
+                  </td>
+                  <td class="text-muted" style="font-size:12px;">
+                    {{ c.BillToAddress | default(c.Address) | default('N/A', true) | truncate(45) }}
+                  </td>
+                  <td class="text-muted font-monospace" style="font-size:11px;">
+                    {{ c.LicTradNum | default('N/A', true) }}
+                  </td>
+                  <td class="text-muted" style="font-size:12px;">
+                    {{ c.Phone1 | default('—', true) }}
+                  </td>
+                  <td class="text-end pe-3" style="font-size:12px;">
+                    {# Null-safe number: | default(0) | float ensures no crash #}
+                    {{ "₱ {:,.2f}".format(c.Balance | default(0) | float) }}
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                {# No server data — JS AJAX loader will populate instead #}
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="so-modal__footer">
+        <span class="text-muted" id="customerResultInfo" style="font-size:12px;"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                data-bs-dismiss="modal">Cancel</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+
+{# ══════════════════════════════════════════════════════════════
+   PROBLEM 2 — ITEM SEARCH MODAL
+   ─────────────────────────────────────────────────────────────
+   Layout:  modal-xl, scrollable
+   Data:    Server-rendered rows OR AJAX via /api/items
+   Click:   data-* attrs → LineManager.addRow() → new table row
+══════════════════════════════════════════════════════════════ #}
+<div class="modal fade" id="modalItem" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content so-modal so-modal--green">
+
+      <div class="so-modal__header">
+        <div>
+          <h5 class="so-modal__title">
+            <i class="bi bi-box-seam me-2"></i>Item Search
+          </h5>
+          <small style="opacity:.65;">Click any row to add to document lines</small>
+        </div>
+        <button type="button" class="btn-close btn-close-white"
+                data-bs-dismiss="modal"></button>
+      </div>
+
+      <div class="so-modal__search-bar">
+        <div class="input-group">
+          <span class="input-group-text bg-white border-end-0">
+            <i class="bi bi-search" style="font-size:13px;color:#94a3b8;"></i>
+          </span>
+          <input type="text" id="itemSearchQ"
+                 class="form-control border-start-0 ps-0"
+                 placeholder="Search by item code or name…"
+                 autocomplete="off">
+          <button class="btn btn-success" id="btnItemSearch">Search</button>
+        </div>
+      </div>
+
+      <div class="modal-body p-0">
+        <div class="table-responsive">
+          <table id="dtItem" class="table so-modal__table" style="font-size:13px;">
+            <thead>
+              <tr>
+                <th style="width:130px;">Item Code</th>
+                <th>Name / Description</th>
+                <th style="width:70px;text-align:center;">UOM</th>
+                <th style="width:120px;text-align:right;">Sales Price</th>
+                <th style="width:100px;text-align:right;">Stock</th>
+                <th style="width:100px;text-align:center;">Warehouse</th>
+              </tr>
+            </thead>
+            <tbody id="dtItemBody">
+              {# ─────────────────────────────────────────────────────────
+                 JINJA2 NULL-SAFE SERVER-RENDER (Problem 3)
+
+                 item.SalesPrice | default(item.Price) | default(0) | float
+                   → tries SalesPrice, falls back to Price, then 0.0
+
+                 item.QuantityOnStock | default(0) | int
+                   → null → 0
+
+                 item.DefaultWarehouse | default('—', true)
+                   → blank/null → '—'
+                 ───────────────────────────────────────────────────────── #}
+              {% if items %}
+                {% for item in items %}
+                <tr class="so-item-row"
+                    data-code="{{ item.ItemCode | default('') | e }}"
+                    data-name="{{ item.ItemName | default('') | e }}"
+                    data-price="{{ item.SalesPrice | default(item.Price) | default(0) | float }}"
+                    data-uom="{{ item.SalesUnit | default('PCS') | e }}"
+                    data-wh="{{ item.DefaultWarehouse | default('') | e }}"
+                    data-stock="{{ item.QuantityOnStock | default(0) | int }}">
+
+                  <td>
+                    <code class="so-code-badge so-code-badge--green">
+                      {{ item.ItemCode | default('—', true) }}
+                    </code>
+                  </td>
+                  <td class="fw-medium">
+                    {{ item.ItemName | default('N/A', true) }}
+                  </td>
+                  <td class="text-center text-muted" style="font-size:12px;">
+                    {{ item.SalesUnit | default('PCS', true) }}
+                  </td>
+                  <td class="text-end pe-2">
+                    {{ "₱ {:,.2f}".format(
+                       item.SalesPrice | default(item.Price) | default(0) | float
+                    ) }}
+                  </td>
+                  <td class="text-end pe-2">
+                    {% set stock = item.QuantityOnStock | default(0) | int %}
+                    <span class="so-stock-badge {% if stock > 0 %}so-stock-badge--ok{% else %}so-stock-badge--zero{% endif %}">
+                      {{ stock }}
+                    </span>
+                  </td>
+                  <td class="text-center">
+                    <span class="so-wh-badge">
+                      {{ item.DefaultWarehouse | default('—', true) }}
+                    </span>
+                  </td>
+                </tr>
+                {% endfor %}
+              {% else %}
+                {# JS AJAX will populate if no server data #}
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="so-modal__footer">
+        <span class="text-muted" id="itemResultInfo" style="font-size:12px;"></span>
+        <button type="button" class="btn btn-sm btn-outline-secondary"
+                data-bs-dismiss="modal">Close</button>
+      </div>
+
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+
+{% block style %}
+<style>
+/* ═══════════════════════════════════════════════════════════
+   CREATE SALES ORDER — Page Styles
+═══════════════════════════════════════════════════════════ */
+
+/* ── Page Header ─────────────────────────────────────── */
+.so-page-header {
+  background: linear-gradient(135deg, #0d1f3c 0%, #1344a0 60%, #1a56db 100%);
+  padding: 20px 24px 16px;
+}
+.so-breadcrumb {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: rgba(255,255,255,.45);
+  margin-bottom: 8px;
+}
+.so-breadcrumb .active { color: rgba(255,255,255,.8); }
+.so-breadcrumb i { font-size: 9px; }
+.so-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: white;
+  margin: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.so-title i { opacity: .8; }
+
+/* ── Workflow Steps ───────────────────────────────────── */
+.so-workflow-steps {
+  display: flex;
+  align-items: center;
+  gap: 0;
+  margin-top: 4px;
+}
+.so-step {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 85px;
+}
+.so-step__bubble {
+  width: 32px; height: 32px;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: rgba(255,255,255,.07);
+  border: 2px solid rgba(255,255,255,.12);
+  margin-bottom: 4px;
+  font-size: 13px;
+  color: rgba(255,255,255,.25);
+  transition: all .2s;
+}
+.so-step--active .so-step__bubble {
+  background: #1a56db;
+  border-color: #60a5fa;
+  color: white;
+  box-shadow: 0 0 0 4px rgba(26,86,219,.25);
+}
+.so-step__label {
+  font-size: 10px;
+  color: rgba(255,255,255,.3);
+  white-space: nowrap;
+  font-weight: 500;
+}
+.so-step--active .so-step__label {
+  color: #93c5fd;
+  font-weight: 700;
+}
+.so-step__connector {
+  flex: 1;
+  height: 1px;
+  background: rgba(255,255,255,.1);
+  margin-bottom: 18px;
+}
+
+/* ── Cards ───────────────────────────────────────────── */
+.so-card {
+  background: white;
+  border-radius: 10px;
+  border: 1px solid #e8edf5;
+  box-shadow: 0 1px 6px rgba(0,0,0,.05);
+  overflow: hidden;
+}
+.so-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 16px;
+  border-bottom: 1px solid #f0f4fa;
+  background: #fafbfd;
+}
+.so-card__title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  color: #1e293b;
+}
+.so-card__icon {
+  width: 28px; height: 28px;
+  border-radius: 7px;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 13px;
+}
+.so-card__icon--blue  { background: #eff6ff; color: #2563eb; }
+.so-card__icon--green { background: #f0fdf4; color: #16a34a; }
+.so-card__icon--slate { background: #f1f5f9; color: #475569; }
+.so-card__body { padding: 16px; }
+
+/* ── Badges ──────────────────────────────────────────── */
+.so-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 20px;
+  font-weight: 600;
+  border: 1px solid transparent;
+}
+.so-badge--green {
+  background: #f0fdf4; color: #16a34a; border-color: #bbf7d0;
+}
+.so-badge--gray {
+  background: #f8fafc; color: #64748b; border-color: #e2e8f0;
+}
+.so-label {
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: .4px;
+  color: #94a3b8;
+  margin-bottom: 4px;
+  display: block;
+}
+
+/* ── Buttons ─────────────────────────────────────────── */
+.so-btn-search {
+  background: #2563eb; color: white;
+  font-size: 13px; font-weight: 600;
+  padding: 5px 14px; border-radius: 7px;
+  border: none; transition: all .15s;
+}
+.so-btn-search:hover { background: #1d4ed8; color: white; transform: translateY(-1px); }
+.so-btn-add {
+  background: #16a34a; color: white;
+  font-size: 13px; font-weight: 600;
+  padding: 5px 14px; border-radius: 7px;
+  border: none; transition: all .15s;
+}
+.so-btn-add:hover { background: #15803d; color: white; transform: translateY(-1px); }
+.so-btn-submit {
+  background: linear-gradient(135deg, #1344a0, #2563eb);
+  color: white; font-size: 14px; font-weight: 700;
+  padding: 10px; border-radius: 8px; border: none;
+  box-shadow: 0 3px 12px rgba(37,99,235,.35);
+  transition: all .2s;
+}
+.so-btn-submit:hover { transform: translateY(-2px); box-shadow: 0 5px 20px rgba(37,99,235,.4); color: white; }
+
+/* ── Lines table ─────────────────────────────────────── */
+.so-empty-state {
+  text-align: center; padding: 48px 24px; color: #94a3b8;
+}
+.so-empty-state i { font-size: 40px; opacity: .2; display: block; margin-bottom: 12px; }
+.so-empty-state p { font-size: 13px; margin-bottom: 12px; }
+.so-lines-table { font-size: 12.5px; margin: 0; }
+.so-lines-table thead tr { background: #f8fafc; }
+.so-lines-table thead th {
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: .4px; color: #64748b;
+  padding: 9px 8px; border-bottom: 2px solid #e8edf5;
+}
+.so-lines-table tbody tr { transition: background .1s; }
+.so-lines-table tbody tr:hover { background: #f0f7ff; }
+.so-lines-table .col-num { width: 36px; text-align: center; color: #cbd5e1; }
+.so-lines-table .col-code { min-width: 130px; }
+.so-lines-table .col-desc { min-width: 180px; }
+.so-lines-table .col-qty  { width: 95px; }
+.so-lines-table .col-uom  { width: 65px; }
+.so-lines-table .col-price { width: 120px; }
+.so-lines-table .col-wh   { width: 90px; }
+.so-lines-table .col-total { width: 120px; }
+.so-lines-table .col-action { width: 36px; }
+.so-lines-table tfoot td {
+  border-top: 2px solid #bfdbfe;
+  background: #eff6ff;
+  padding: 10px 8px;
+}
+.btn-remove-line {
+  background: none; border: none; padding: 0;
+  color: #fca5a5; font-size: 15px; cursor: pointer;
+  transition: color .15s;
+}
+.btn-remove-line:hover { color: #dc2626; }
+
+/* ── Totals card ─────────────────────────────────────── */
+.so-totals-card {
+  background: linear-gradient(145deg, #0d1f3c, #1344a0);
+  border-radius: 12px;
+  padding: 20px;
+  color: white;
+}
+.so-totals-card__label {
+  font-size: 10px; letter-spacing: 1.5px; opacity: .55;
+  text-transform: uppercase; margin-bottom: 4px;
+}
+.so-totals-card__amount {
+  font-size: 30px; font-weight: 800; letter-spacing: -1px; line-height: 1;
+}
+.so-totals-card__breakdown {
+  margin-top: 14px; padding-top: 14px;
+  border-top: 1px solid rgba(255,255,255,.12);
+  display: flex; flex-direction: column; gap: 6px;
+}
+.so-totals-card__row {
+  display: flex; justify-content: space-between;
+  font-size: 12px; opacity: .65;
+}
+
+/* ── Workflow guide ──────────────────────────────────── */
+.so-workflow-guide { display: flex; flex-direction: column; gap: 0; }
+.so-wf-step {
+  display: flex; gap: 12px; padding: 8px 0;
+  position: relative;
+}
+.so-wf-step:not(:last-child)::before {
+  content: '';
+  position: absolute;
+  left: 6px; top: 22px; bottom: -4px; width: 1px;
+  background: #e2e8f0;
+}
+.so-wf-step__dot {
+  width: 13px; height: 13px; border-radius: 50%;
+  background: #e2e8f0; border: 2px solid #cbd5e1;
+  flex-shrink: 0; margin-top: 3px;
+}
+.so-wf-step--done .so-wf-step__dot {
+  background: #2563eb; border-color: #2563eb;
+}
+.so-wf-step__title {
+  font-size: 12px; font-weight: 700; color: #1e293b; margin-bottom: 1px;
+}
+.so-wf-step--done .so-wf-step__title { color: #2563eb; }
+.so-wf-step__desc { font-size: 11px; color: #94a3b8; line-height: 1.4; }
+
+/* ── Modal styles ─────────────────────────────────────── */
+.so-modal { border: none; border-radius: 12px; overflow: hidden; }
+.so-modal__header {
+  display: flex; align-items: flex-start;
+  justify-content: space-between;
+  padding: 16px 20px; color: white;
+  background: linear-gradient(135deg, #0d1f3c, #1344a0);
+}
+.so-modal--green .so-modal__header {
+  background: linear-gradient(135deg, #064e3b, #059669);
+}
+.so-modal__title { font-weight: 700; font-size: 16px; margin: 0; }
+.so-modal__search-bar {
+  padding: 12px 16px; border-bottom: 1px solid #e8edf5;
+  background: #f8fafc;
+}
+.so-modal__table { margin: 0; }
+.so-modal__table thead tr { background: #f1f5f9; }
+.so-modal__table thead th {
+  font-size: 11px; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .4px;
+  color: #64748b; padding: 9px 10px;
+  border-bottom: 2px solid #e2e8f0;
+}
+.so-modal__table tbody tr:hover { background: #eff6ff; cursor: pointer; }
+.so-modal--green .so-modal__table tbody tr:hover { background: #f0fdf4; }
+.so-modal__table tbody td { padding: 9px 10px; vertical-align: middle; }
+.so-modal__footer {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 16px; background: #f8fafc; border-top: 1px solid #e8edf5;
+}
+
+/* ── Inline badges ───────────────────────────────────── */
+.so-code-badge {
+  font-size: 11.5px; padding: 2px 7px; border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, monospace;
+  font-weight: 600;
+}
+.so-code-badge--blue  { background: #eff6ff; color: #1d4ed8; }
+.so-code-badge--green { background: #f0fdf4; color: #15803d; }
+.so-stock-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 20px;
+  font-weight: 600; border: 1px solid transparent;
+}
+.so-stock-badge--ok   { background:#f0fdf4; color:#16a34a; border-color:#bbf7d0; }
+.so-stock-badge--zero { background:#fff1f2; color:#dc2626; border-color:#fecdd3; }
+.so-wh-badge {
+  font-size: 11px; padding: 2px 8px; border-radius: 20px;
+  font-weight: 600; background: #f8fafc; color: #475569;
+  border: 1px solid #e2e8f0;
+}
+
+/* ── Toast animation ─────────────────────────────────── */
+@keyframes soSlideIn {
+  from { opacity:0; transform: translateY(8px); }
+  to   { opacity:1; transform: translateY(0); }
+}
+.so-toast { animation: soSlideIn .2s ease; }
+
+/* ── Responsive ──────────────────────────────────────── */
+@media (max-width: 575px) {
+  .so-workflow-steps { display: none; }
+  .so-title { font-size: 18px; }
+}
+</style>
+{% endblock %}
+
+
+{% block script %}
+<script>
+/**
+ * CREATE SALES ORDER — Frontend Controller
+ * ════════════════════════════════════════════════════════════
+ *
+ * Module overview:
+ *  ┌─────────────────┬───────────────────────────────────────┐
+ *  │ Utils           │ null-safe helpers (JS = Jinja2 filter  │
+ *  │                 │ equivalents, Problem 3)                │
+ *  ├─────────────────┼───────────────────────────────────────┤
+ *  │ CustomerModal   │ Problem 1 — search + populate form     │
+ *  ├─────────────────┼───────────────────────────────────────┤
+ *  │ ItemModal       │ Problem 2 — search + add line row      │
+ *  ├─────────────────┼───────────────────────────────────────┤
+ *  │ LineManager     │ Problem 2 — row CRUD + totals          │
+ *  ├─────────────────┼───────────────────────────────────────┤
+ *  │ SOForm          │ Validation + submit guard              │
+ *  └─────────────────┴───────────────────────────────────────┘
+ */
+'use strict';
+
+/* ═══════════════════════════════════════════════════════
+   UTILS
+   JS equivalents of the Jinja2 null-safe filters
+   ─────────────────────────────────────────────────────
+   These mirror the server-side patterns (Problem 3) so
+   dynamically-added rows behave identically to
+   server-rendered ones.
+═══════════════════════════════════════════════════════ */
+const Utils = {
+  /**
+   * safeStr — mirrors {{ val | default('N/A', true) }}
+   * Returns fallback when value is null / undefined / ''
+   */
+  safeStr(v, fallback = 'N/A') {
+    return (v !== null && v !== undefined && String(v).trim() !== '')
+      ? String(v) : fallback;
+  },
+
+  /**
+   * safeNum — mirrors {{ val | default(0) | float }}
+   * Returns fallback (default 0) when value is null / NaN
+   */
+  safeNum(v, fallback = 0) {
+    const n = parseFloat(v);
+    return isNaN(n) ? fallback : n;
+  },
+
+  /**
+   * currency — mirrors {{ "₱ {:,.2f}".format(val) }}
+   */
+  currency(v) {
+    return '₱ ' + Utils.safeNum(v).toLocaleString('en-PH', {
+      minimumFractionDigits: 2, maximumFractionDigits: 2,
+    });
+  },
+
+  /** Escape HTML for safe injection into innerHTML / data attrs */
+  esc(str) {
+    return String(str ?? '')
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;')
+      .replace(/>/g,'&gt;').replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  },
+};
+
+
+/* ═══════════════════════════════════════════════════════
+   CUSTOMER MODAL   (Problem 1)
+   ─────────────────────────────────────────────────────
+   Key design decisions:
+   • DataTable is initialized ONCE on first open
+   • Row click reads from data-* attributes set in Jinja2
+   • _populateForm() uses Utils.safeStr so null fields from
+     SAP don't put 'null' text into inputs
+   • Server-side AJAX fallback via loadFromServer()
+═══════════════════════════════════════════════════════ */
+const CustomerModal = (() => {
+  let _dt       = null;
+  let _bsModal  = null;
+  let _ready    = false;
+
+  /* ── Init ────────────────────────────────────────── */
+  function _init() {
+    if (_ready) return;
+    _ready = true;
+
+    _dt = $('#dtCustomer').DataTable({
+      paging:    true,
+      pageLength: 15,
+      searching: true,
+      ordering:  true,
+      info:      true,
+      dom: '<"so-dt-top"f>t<"so-dt-bot"ip>',
+      language: {
+        search:     '',
+        searchPlaceholder: 'Filter…',
+        emptyTable: _emptyHtml('people', 'No customers loaded'),
+        zeroRecords: _emptyHtml('search', 'No customers match your search'),
+        info:       'Showing _START_–_END_ of _TOTAL_',
+        paginate:   { previous:'‹', next:'›' },
+      },
+      // Hide DataTable's own search box — we use our custom one
+      initComplete() {
+        $('.so-dt-top').hide();
+      },
+    });
+
+    /* ── Problem 1: Row click handler ────────────────
+       Uses event delegation so it works for both:
+       (a) Jinja2 server-rendered rows
+       (b) Rows injected by JS AJAX
+    ──────────────────────────────────────────────── */
+    $('#dtCustomerBody').on('click', 'tr', function () {
+      const $tr = $(this);
+
+      // Extract from data-* attributes (set in Jinja2 or by _loadFromServer)
+      _populateForm({
+        CardCode:   $tr.data('code'),
+        CardName:   $tr.data('name'),
+        Address:    $tr.data('address'),
+        LicTradNum: $tr.data('tin'),
+        Phone1:     $tr.data('phone'),
+        Email:      $tr.data('email'),
+      });
+
+      _bsModal.hide();
+    });
+
+    // Custom search input → DataTable filter
+    $('#customerSearchQ').on('input', function () {
+      _dt.search($(this).val()).draw();
+      _updateInfo();
+    }).on('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); _dt.search($('#customerSearchQ').val()).draw(); }
+    });
+
+    $('#btnCustomerSearch').on('click', () => {
+      const q = $('#customerSearchQ').val().trim();
+      // For large datasets: use server search instead:
+      // loadFromServer(q); return;
+      _dt.search(q).draw();
+      _updateInfo();
+    });
+
+    // Focus search on modal open
+    document.getElementById('modalCustomer').addEventListener('shown.bs.modal', () => {
+      $('#customerSearchQ').focus();
+      _updateInfo();
+    });
+  }
+
+  /* ── Populate form  (Problem 1 core) ─────────────
+     Uses Utils.safeStr so null SAP fields never put
+     "null" or "undefined" text into the form inputs.
+  ──────────────────────────────────────────────── */
+  function _populateForm(c) {
+    $('#fCardCode').val(Utils.safeStr(c.CardCode,   ''));
+    $('#fCardName').val(Utils.safeStr(c.CardName,   ''));
+    $('#fAddress').val( Utils.safeStr(c.Address,    ''));
+    $('#fLicTradNum').val(Utils.safeStr(c.LicTradNum, ''));
+    $('#fPhone').val(   Utils.safeStr(c.Phone1,     ''));
+    $('#fEmail').val(   Utils.safeStr(c.Email,      ''));
+
+    // Visual confirmation
+    $('#badgeCustomerOk').fadeIn(200);
+    $('#fCardCode').addClass('border-success');
+    setTimeout(() => $('#fCardCode').removeClass('border-success'), 1600);
+
+    showToast(
+      `<b>${Utils.esc(c.CardName || c.CardCode || 'Customer')}</b> selected`,
+      'success'
+    );
+  }
+
+  /* ── AJAX server search (optional, for large BP lists) ─
+     Call this when you want live server-side filtering.
+     Your /api/customers endpoint should return:
+       { "value": [ { CardCode, CardName, ... }, ... ] }
+  ────────────────────────────────────────────────────── */
+  function loadFromServer(q = '') {
+    $.ajax({
+      url: '/api/business-partners',
+      data: { q, top: 200 },
+      success(res) {
+        const customers = res.value || res || [];
+        _dt.clear();
+
+        customers.forEach(c => {
+          // Build the row HTML with null-safe Utils
+          const $tr = $(_buildCustomerRow(c));
+          _dt.row.add($tr[0]);
+        });
+
+        _dt.draw();
+        _updateInfo();
+      },
+      error() { showToast('Failed to load customers from SAP', 'danger'); },
+    });
+  }
+
+  function _buildCustomerRow(c) {
+    return `
+      <tr data-code="${Utils.esc(c.CardCode||'')}"
+          data-name="${Utils.esc(c.CardName||'')}"
+          data-address="${Utils.esc(c.BillToAddress||c.Address||'')}"
+          data-tin="${Utils.esc(c.LicTradNum||'')}"
+          data-phone="${Utils.esc(c.Phone1||'')}"
+          data-email="${Utils.esc(c.EmailAddress||'')}">
+        <td>
+          <code class="so-code-badge so-code-badge--blue">
+            ${Utils.esc(Utils.safeStr(c.CardCode,'—'))}
+          </code>
+        </td>
+        <td class="fw-medium">${Utils.esc(Utils.safeStr(c.CardName,'N/A'))}</td>
+        <td class="text-muted" style="font-size:12px;">
+          ${Utils.esc(Utils.safeStr(c.BillToAddress||c.Address,'N/A'))}
+        </td>
+        <td class="text-muted font-monospace" style="font-size:11px;">
+          ${Utils.esc(Utils.safeStr(c.LicTradNum,'N/A'))}
+        </td>
+        <td class="text-muted" style="font-size:12px;">
+          ${Utils.esc(Utils.safeStr(c.Phone1,'—'))}
+        </td>
+        <td class="text-end pe-3" style="font-size:12px;">
+          ${Utils.currency(c.Balance||0)}
+        </td>
+      </tr>`;
+  }
+
+  function _updateInfo() {
+    if (!_dt) return;
+    const info = _dt.page.info();
+    $('#customerResultInfo').text(
+      `${info.recordsDisplay} of ${info.recordsTotal} customer(s)`
+    );
+  }
+
+  function _emptyHtml(icon, msg) {
+    return `<div class="text-center py-4 text-muted">
+      <i class="bi bi-${icon} d-block" style="font-size:28px;opacity:.2;margin-bottom:8px;"></i>
+      <span style="font-size:13px;">${msg}</span>
+    </div>`;
+  }
+
+  return {
+    open() {
+      if (!_bsModal) {
+        _bsModal = bootstrap.Modal.getOrCreateInstance(
+          document.getElementById('modalCustomer')
+        );
+      }
+      _init();
+      _bsModal.show();
+    },
+    loadFromServer,
+  };
+})();
+
+
+/* ═══════════════════════════════════════════════════════
+   ITEM MODAL   (Problem 2 — modal side)
+   ─────────────────────────────────────────────────────
+   • _targetKey: null = add new row; number = update row
+   • Row click extracts data-* → passes to LineManager
+═══════════════════════════════════════════════════════ */
+const ItemModal = (() => {
+  let _dt      = null;
+  let _bsModal = null;
+  let _ready   = false;
+  let _targetKey = null;  // which row to fill (null = new row)
+
+  function _init() {
+    if (_ready) return;
+    _ready = true;
+
+    _dt = $('#dtItem').DataTable({
+      paging:    true,
+      pageLength: 15,
+      searching: true,
+      ordering:  true,
+      dom: '<"so-dt-top"f>t<"so-dt-bot"ip>',
+      language: {
+        search: '', searchPlaceholder: 'Filter…',
+        emptyTable: _emptyHtml('boxes', 'No items loaded'),
+        zeroRecords: _emptyHtml('search', 'No items match'),
+        info: '_START_–_END_ of _TOTAL_',
+        paginate: { previous:'‹', next:'›' },
+      },
+      initComplete() { $('.so-dt-top').hide(); },
+    });
+
+    /* ── Problem 2: Row click → add/update line ──── */
+    $('#dtItemBody').on('click', 'tr', function () {
+      const $tr = $(this);
+
+      const item = {
+        ItemCode:        $tr.data('code'),
+        ItemDescription: $tr.data('name'),
+        Price:           Utils.safeNum($tr.data('price')),
+        UomCode:         $tr.data('uom') || 'PCS',
+        WarehouseCode:   $tr.data('wh')  || '',
+        Stock:           Utils.safeNum($tr.data('stock')),
+        Quantity:        1,   // default = 1 (user can change inline)
+      };
+
+      if (_targetKey !== null) {
+        LineManager.fillRow(_targetKey, item);  // update existing row
+      } else {
+        LineManager.addRow(item);               // new row
+      }
+
+      _bsModal.hide();
+      _targetKey = null;
+    });
+
+    // Custom search
+    $('#itemSearchQ').on('input', function () {
+      _dt.search($(this).val()).draw();
+      _updateInfo();
+    }).on('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); _dt.search($('#itemSearchQ').val()).draw(); }
+    });
+
+    $('#btnItemSearch').on('click', () => {
+      const q = $('#itemSearchQ').val().trim();
+      // Uncomment for server-side item search:
+      // loadFromServer(q); return;
+      _dt.search(q).draw();
+      _updateInfo();
+    });
+
+    document.getElementById('modalItem').addEventListener('shown.bs.modal', () => {
+      $('#itemSearchQ').focus();
+      _updateInfo();
+    });
+  }
+
+  /* ── AJAX server search ──────────────────────────
+     Your /api/items endpoint should return:
+       { "value": [ { ItemCode, ItemName, SalesPrice, ... }, ... ] }
+  ──────────────────────────────────────────────── */
+  function loadFromServer(q = '') {
+    $.ajax({
+      url: '/api/items',
+      data: { q, top: 200 },
+      success(res) {
+        const items = res.value || res || [];
+        _dt.clear();
+        items.forEach(item => {
+          const $tr = $(_buildItemRow(item));
+          _dt.row.add($tr[0]);
+        });
+        _dt.draw();
+        _updateInfo();
+      },
+      error() { showToast('Failed to load items from SAP', 'danger'); },
+    });
+  }
+
+  function _buildItemRow(item) {
+    const stock = Utils.safeNum(item.QuantityOnStock, 0);
+    const price = Utils.safeNum(item.SalesPrice || item.Price, 0);
+    return `
+      <tr data-code="${Utils.esc(item.ItemCode||'')}"
+          data-name="${Utils.esc(item.ItemName||'')}"
+          data-price="${price}"
+          data-uom="${Utils.esc(item.SalesUnit||'PCS')}"
+          data-wh="${Utils.esc(item.DefaultWarehouse||'')}"
+          data-stock="${stock}">
+        <td>
+          <code class="so-code-badge so-code-badge--green">
+            ${Utils.esc(Utils.safeStr(item.ItemCode,'—'))}
+          </code>
+        </td>
+        <td class="fw-medium">${Utils.esc(Utils.safeStr(item.ItemName,'N/A'))}</td>
+        <td class="text-center text-muted">${Utils.esc(item.SalesUnit||'PCS')}</td>
+        <td class="text-end pe-2">${Utils.currency(price)}</td>
+        <td class="text-end pe-2">
+          <span class="so-stock-badge ${stock>0?'so-stock-badge--ok':'so-stock-badge--zero'}">
+            ${stock}
+          </span>
+        </td>
+        <td class="text-center">
+          <span class="so-wh-badge">
+            ${Utils.esc(Utils.safeStr(item.DefaultWarehouse,'—'))}
+          </span>
+        </td>
+      </tr>`;
+  }
+
+  function _updateInfo() {
+    if (!_dt) return;
+    const info = _dt.page.info();
+    $('#itemResultInfo').text(`${info.recordsDisplay} item(s)`);
+  }
+
+  function _emptyHtml(icon, msg) {
+    return `<div class="text-center py-4 text-muted">
+      <i class="bi bi-${icon} d-block" style="font-size:28px;opacity:.2;margin-bottom:8px;"></i>
+      <span style="font-size:13px;">${msg}</span>
+    </div>`;
+  }
+
+  return {
+    open(targetKey = null) {
+      _targetKey = targetKey;
+      if (!_bsModal) {
+        _bsModal = bootstrap.Modal.getOrCreateInstance(
+          document.getElementById('modalItem')
+        );
+      }
+      _init();
+      _bsModal.show();
+    },
+    loadFromServer,
+  };
+})();
+
+
+/* ═══════════════════════════════════════════════════════
+   LINE MANAGER   (Problem 2 — table side)
+   ─────────────────────────────────────────────────────
+   Responsibilities:
+   • addRow(item)  — build a new editable <tr>
+   • fillRow(k, i) — update an existing row by key
+   • _recalcRow()  — update line total
+   • recalcAll()   — update document total + summary
+   • _syncUI()     — empty state / row numbering
+═══════════════════════════════════════════════════════ */
+const LineManager = (() => {
+  let _key = 0;  // unique row key, never reused
+  const DEFAULT_WH = '{{ default_warehouse | default("") }}';
+
+  /* ── addRow — creates a full editable row ────────── */
+  function addRow(item = {}) {
+    const key = _key++;
+
+    // Null-safe defaults (Problem 3 — JS side)
+    const code  = Utils.safeStr(item.ItemCode,        '');
+    const desc  = Utils.safeStr(item.ItemDescription, '');
+    const qty   = Utils.safeNum(item.Quantity,  1);
+    const price = Utils.safeNum(item.Price,     0);
+    const uom   = Utils.safeStr(item.UomCode,   'PCS');
+    const wh    = Utils.safeStr(item.WarehouseCode, DEFAULT_WH);
+    const total = qty * price;
+
+    const $tr = $(`
+      <tr class="so-line-row" data-key="${key}">
+
+        <td class="col-num text-muted row-num"></td>
+
+        <td class="col-code">
+          <div class="input-group input-group-sm">
+            <input type="text" name="ItemCode[]"
+                   class="form-control form-control-sm font-monospace line-code"
+                   value="${Utils.esc(code)}"
+                   placeholder="Code" required>
+            <button type="button"
+                    class="btn btn-outline-secondary btn-sm py-0 px-2 btn-row-search"
+                    data-key="${key}" title="Search item">
+              <i class="bi bi-search" style="font-size:11px;"></i>
+            </button>
+          </div>
+        </td>
+
+        <td class="col-desc">
+          <input type="text" name="ItemDescription[]"
+                 class="form-control form-control-sm line-desc"
+                 value="${Utils.esc(desc)}"
+                 placeholder="Description">
+        </td>
+
+        <td class="col-qty">
+          <input type="number" name="Quantity[]"
+                 class="form-control form-control-sm text-end line-qty"
+                 value="${qty}"
+                 min="0.0001" step="0.0001" required>
+        </td>
+
+        <td class="col-uom">
+          <input type="text" name="UomCode[]"
+                 class="form-control form-control-sm text-center line-uom"
+                 value="${Utils.esc(uom)}"
+                 style="width:58px;">
+        </td>
+
+        <td class="col-price">
+          <input type="number" name="Price[]"
+                 class="form-control form-control-sm text-end line-price"
+                 value="${price.toFixed(2)}"
+                 min="0" step="0.01">
+        </td>
+
+        <td class="col-wh">
+          <input type="text" name="WarehouseCode[]"
+                 class="form-control form-control-sm text-center line-wh"
+                 value="${Utils.esc(wh)}" required
+                 style="width:76px;">
+        </td>
+
+        <td class="col-total text-end line-total fw-semibold text-primary">
+          ${Utils.currency(total)}
+        </td>
+
+        <td class="col-action text-center">
+          <button type="button" class="btn-remove-line" data-key="${key}" title="Remove">
+            <i class="bi bi-x-circle-fill"></i>
+          </button>
+        </td>
+
+      </tr>
+    `);
+
+    // Recalc on qty/price change
+    $tr.on('input', '.line-qty, .line-price', () => _recalcRow($tr));
+
+    // Per-row search button → open ItemModal targeting this row
+    $tr.on('click', '.btn-row-search', function () {
+      ItemModal.open($(this).data('key'));
+    });
+
+    // Auto-lookup when item code is typed manually then blurred
+    $tr.on('blur', '.line-code', async function () {
+      const code = $(this).val().trim();
+      if (!code) return;
+      try {
+        // GET /api/items/{code}
+        const item = await $.getJSON(`/api/items/${encodeURIComponent(code)}`);
+        if (item && item.ItemCode) {
+          $tr.find('.line-desc').val(Utils.safeStr(item.ItemName || item.ItemDescription));
+          $tr.find('.line-price').val(Utils.safeNum(item.SalesPrice || item.Price, 0).toFixed(2));
+          $tr.find('.line-uom').val(item.SalesUnit || 'PCS');
+          $tr.find('.line-wh').val(item.DefaultWarehouse || DEFAULT_WH);
+          _recalcRow($tr);
+        }
+      } catch (_) { /* item not found — user fills manually */ }
+    });
+
+    // Remove row
+    $tr.on('click', '.btn-remove-line', function () {
+      $tr.fadeOut(150, () => { $tr.remove(); _syncUI(); recalcAll(); });
+    });
+
+    $('#linesBody').append($tr);
+    _syncUI();
+    _recalcRow($tr);
+
+    return key;
+  }
+
+  /* ── fillRow — update existing row from item modal ── */
+  function fillRow(key, item) {
+    const $tr = $(`#linesBody tr[data-key="${key}"]`);
+    if (!$tr.length) { addRow(item); return; }
+
+    if (item.ItemCode)        $tr.find('.line-code').val(item.ItemCode);
+    if (item.ItemDescription) $tr.find('.line-desc').val(item.ItemDescription);
+    if (item.Price != null)   $tr.find('.line-price').val(Utils.safeNum(item.Price).toFixed(2));
+    if (item.UomCode)         $tr.find('.line-uom').val(item.UomCode);
+    if (item.WarehouseCode)   $tr.find('.line-wh').val(item.WarehouseCode);
+    _recalcRow($tr);
+  }
+
+  /* ── Recalculate one row's line total ─────────────── */
+  function _recalcRow($tr) {
+    const qty   = Utils.safeNum($tr.find('.line-qty').val());
+    const price = Utils.safeNum($tr.find('.line-price').val());
+    $tr.find('.line-total').text(Utils.currency(qty * price));
+    recalcAll();
+  }
+
+  /* ── Recalculate document totals ──────────────────── */
+  function recalcAll() {
+    let sum = 0;
+    $('#linesBody tr.so-line-row').each(function () {
+      const qty   = Utils.safeNum($(this).find('.line-qty').val());
+      const price = Utils.safeNum($(this).find('.line-price').val());
+      sum += qty * price;
+    });
+    const vat = sum * 0.12;
+
+    $('#footTotal, #summarySubtotal').text(Utils.currency(sum));
+    $('#summaryTotal').text(Utils.currency(sum));
+    $('#summaryVat').text(Utils.currency(vat));
+  }
+
+  /* ── Sync UI state (empty/visible, numbering) ──────── */
+  function _syncUI() {
+    const count = $('#linesBody tr.so-line-row').length;
+    const empty = count === 0;
+
+    $('#linesEmpty').toggle(empty);
+    $('#linesTableWrap').toggle(!empty);
+
+    const label = count + (count === 1 ? ' item' : ' items');
+    $('#linesCountBadge').text(label);
+    $('#footCount').text(count + ' item(s) ·');
+    $('#summaryCount').text(count);
+
+    // Renumber rows
+    $('#linesBody tr.so-line-row').each(function (i) {
+      $(this).find('.row-num').text(i + 1);
+    });
+  }
+
+  return { addRow, fillRow, recalcAll };
+})();
+
+
+/* ═══════════════════════════════════════════════════════
+   FORM VALIDATION + SUBMIT GUARD
+═══════════════════════════════════════════════════════ */
+const SOForm = (() => {
+  function init() {
+    $('#soForm').on('submit', function (e) {
+
+      // 1. Customer must be selected (Problem 1 guard)
+      if (!$('#fCardCode').val().trim()) {
+        e.preventDefault();
+        showToast('Please select a customer first.', 'danger');
+        CustomerModal.open();
+        return;
+      }
+
+      // 2. At least one line required (Problem 2 guard)
+      if ($('#linesBody tr.so-line-row').length === 0) {
+        e.preventDefault();
+        showToast('Please add at least one item line.', 'danger');
+        document.getElementById('btnAddItem').scrollIntoView({ behavior:'smooth' });
+        return;
+      }
+
+      // 3. Native HTML5 validation
+      if (!this.checkValidity()) {
+        e.preventDefault();
+        e.stopPropagation();
+        this.classList.add('was-validated');
+        return;
+      }
+      this.classList.add('was-validated');
+
+      // 4. Loading state
+      $('#btnSubmit')
+        .prop('disabled', true)
+        .html('<span class="spinner-border spinner-border-sm me-2"></span>Creating…');
+    });
+  }
+  return { init };
+})();
+
+
+/* ═══════════════════════════════════════════════════════
+   TOAST NOTIFICATION
+═══════════════════════════════════════════════════════ */
+function showToast(msg, type = 'info') {
+  const cfgs = {
+    success: { icon: 'check-circle-fill', color: '#16a34a', bg: '#f0fdf4', border: '#86efac' },
+    danger:  { icon: 'exclamation-octagon-fill', color: '#dc2626', bg: '#fff1f2', border: '#fca5a5' },
+    info:    { icon: 'info-circle-fill', color: '#2563eb', bg: '#eff6ff', border: '#93c5fd' },
+  };
+  const cfg = cfgs[type] || cfgs.info;
+
+  let $c = $('#_soToasts');
+  if (!$c.length) {
+    $c = $('<div id="_soToasts" aria-live="polite">').css({
+      position: 'fixed', bottom: '20px', right: '20px', zIndex: 9999,
+      display: 'flex', flexDirection: 'column', gap: '8px',
+    }).appendTo('body');
+  }
+
+  const $t = $(`
+    <div class="so-toast d-flex align-items-center gap-2"
+         style="background:${cfg.bg};border:1px solid ${cfg.border};
+                border-left:4px solid ${cfg.color};
+                border-radius:8px;padding:10px 14px;
+                min-width:260px;box-shadow:0 4px 16px rgba(0,0,0,.1);">
+      <i class="bi bi-${cfg.icon}" style="color:${cfg.color};font-size:16px;flex-shrink:0;"></i>
+      <span style="font-size:13px;color:#1e293b;">${msg}</span>
+      <button type="button" class="btn-close ms-auto"
+              style="font-size:11px;" onclick="$(this).parent().remove()"></button>
+    </div>
+  `).appendTo($c);
+
+  setTimeout(() => $t.fadeOut(400, () => $t.remove()), 4500);
+}
+
+
+/* ═══════════════════════════════════════════════════════
+   BOOT
+═══════════════════════════════════════════════════════ */
+$(function () {
+  SOForm.init();
+
+  // Set today as default posting date if not already set
+  if (!$('#fDocDate').val()) {
+    $('#fDocDate').val(new Date().toISOString().split('T')[0]);
+  }
+
+  // Recalc any server-re-rendered lines (after POST validation error)
+  {% if form_lines %}
+    LineManager.recalcAll();
+    // syncUI for re-rendered rows
+    $('#linesEmpty').hide();
+    $('#linesTableWrap').show();
+    const count = $('#linesBody tr.so-line-row').length;
+    $('#linesCountBadge').text(count + ' item(s)');
+    $('#footCount').text(count + ' item(s) ·');
+    $('#summaryCount').text(count);
+    $('#linesBody tr.so-line-row').each(function (i) {
+      $(this).find('.row-num').text(i + 1);
+    });
+    // Bind recalc events on pre-rendered rows
+    $('#linesBody tr.so-line-row').each(function () {
+      const $tr = $(this);
+      $tr.on('input', '.line-qty, .line-price', () => {
+        const qty   = parseFloat($tr.find('.line-qty').val())   || 0;
+        const price = parseFloat($tr.find('.line-price').val()) || 0;
+        $tr.find('.line-total').text(Utils.currency(qty * price));
+        LineManager.recalcAll();
+      });
+      $tr.on('click', '.btn-remove-line', function () {
+        $tr.fadeOut(150, () => { $tr.remove(); LineManager.recalcAll(); });
+      });
+    });
+  {% endif %}
+
+  // ── Uncomment to auto-load customers & items via AJAX on page load ──
+  // CustomerModal.loadFromServer('');
+  // ItemModal.loadFromServer('');
+});
+</script>
+{% endblock %}
+
+
+
+
+
+
+
+
+
+
+
+
+========================== whats next ===============================
+ {# SAP B1 workflow guide (Output 4 context — what happens after create) #}
+  <div class="so-card">
+    <div class="so-card__hd">
+      <div class="so-card__title" style="font-size:12px;">
+        <i class="bi bi-diagram-3 me-1 text-primary"></i>WHAT HAPPENS NEXT
+      </div>
+    </div>
+    <div class="so-card__bd" style="padding:12px 16px;">
+      {# Vertical timeline of SAP workflow steps #}
+      {% for title, desc, done in [
+        ('Sales Order',   'Creating now.',                              true),
+        ('Approval',      'Manager reviews and approves.',              false),
+        ('Pick List',     'Warehouse picks items. Statuses: Released → Picked → Closed.', false),
+        ('Delivery Note', 'ODLN generated — inventory decreases.',      false),
+        ('A/R Invoice',   'Financial posting, customer balance updated.', false),
+      ] %}
+      <div style="display:flex;gap:10px;padding:7px 0;position:relative;">
+        {% if not loop.last %}
+        <div style="position:absolute;left:6px;top:20px;bottom:-7px;width:1px;
+                    background:#e2e8f0;"></div>
+        {% endif %}
+        <div style="width:13px;height:13px;border-radius:50%;flex-shrink:0;margin-top:3px;
+                    background:{% if done %}#2563eb{% else %}#e2e8f0{% endif %};
+                    border:2px solid {% if done %}#2563eb{% else %}#cbd5e1{% endif %};"></div>
+        <div>
+          <div style="font-size:12px;font-weight:700;
+                      color:{% if done %}#2563eb{% else %}#1e293b{% endif %};">
+            {{ title }}
+          </div>
+          <div style="font-size:11px;color:#94a3b8;line-height:1.4;">{{ desc }}</div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>

@@ -1,0 +1,107 @@
+<!--begin::Sidebar-->
+<aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+  <!--begin::Sidebar Brand-->
+  <div class="sidebar-brand">
+    <a href="{{ url_for('dashboard') }}" class="brand-link">
+      <span class="brand-text fw-light">Gold Label</span>
+    </a>
+  </div>
+  <!--end::Sidebar Brand-->
+
+  <div class="sidebar-wrapper">
+    <nav class="mt-2">
+      <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="navigation"
+          aria-label="Main navigation" data-accordion="false" id="navigation">
+
+        <!-- Dashboard -->
+        <li class="nav-item">
+          <a href="/dashboard" class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}">
+            <i class="nav-icon bi bi-speedometer2"></i>
+            <p>Dashboard</p>
+          </a>
+        </li>
+
+        <li class="nav-header" style="padding:8px 16px 4px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;opacity:.5;">Sales</li>
+
+        <!-- Sales Orders -->
+        <li class="nav-item">
+          <a href="/orders" class="nav-link {% if '/orders' in request.url.path %}active{% endif %}">
+            <i class="nav-icon bi bi-receipt"></i>
+            <p>Sales Orders</p>
+          </a>
+        </li>
+
+        <li class="nav-header" style="padding:8px 16px 4px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;opacity:.5;">Inventory</li>
+
+        <!-- Pick Lists -->
+        <li class="nav-item">
+          <a href="/picklists" class="nav-link {% if '/picklist' in request.url.path %}active{% endif %}">
+            <i class="nav-icon bi bi-clipboard-check"></i>
+            <p>Pick Lists</p>
+          </a>
+        </li>
+
+        <!-- Deliveries -->
+        <li class="nav-item">
+          <a href="/deliveries" class="nav-link {% if '/deliveries' in request.url.path or '/delivery' in request.url.path %}active{% endif %}">
+            <i class="nav-icon bi bi-truck"></i>
+            <p>Deliveries</p>
+          </a>
+        </li>
+
+        <li class="nav-header" style="padding:8px 16px 4px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;opacity:.5;">Accounting</li>
+
+        <!-- A/R Invoices -->
+        <li class="nav-item">
+          <a href="/invoices" class="nav-link {% if '/invoices' in request.url.path or '/invoice' in request.url.path %}active{% endif %}">
+            <i class="nav-icon bi bi-receipt-cutoff"></i>
+            <p>A/R Invoices</p>
+          </a>
+        </li>
+
+        <!-- Credit Memos -->
+        <li class="nav-item">
+          <a href="/credit-memos" class="nav-link {% if '/credit-memo' in request.url.path %}active{% endif %}">
+            <i class="nav-icon bi bi-dash-circle"></i>
+            <p>Credit Memos</p>
+          </a>
+        </li>
+
+        <!-- Debit Memos -->
+        <li class="nav-item">
+          <a href="/debit-memos" class="nav-link {% if '/debit-memo' in request.url.path %}active{% endif %}">
+            <i class="nav-icon bi bi-plus-circle"></i>
+            <p>Debit Memos</p>
+          </a>
+        </li>
+
+        {% if accessible_pages %}
+          {% for page in accessible_pages %}
+          <li class="nav-item">
+            <a href="{{ page.path }}" class="nav-link {% if request.url.path == page.path %}active{% endif %}">
+              <i class="nav-icon {{ page.icon or 'bi bi-file' }}"></i>
+              <p>{{ page.name }}</p>
+            </a>
+          </li>
+          {% endfor %}
+        {% endif %}
+
+        {% if user and user.roles %}
+          {% for role in user.roles %}
+            {% if role.name|lower in ['admin', 'manager'] %}
+            <li class="nav-header" style="padding:8px 16px 4px;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;opacity:.5;">Admin</li>
+            <li class="nav-item">
+              <a href="/admin" class="nav-link {% if request.url.path == '/admin' %}active{% endif %}">
+                <i class="nav-icon bi bi-gear"></i>
+                <p>Admin Panel</p>
+              </a>
+            </li>
+            {% endif %}
+          {% endfor %}
+        {% endif %}
+
+      </ul>
+    </nav>
+  </div>
+</aside>
+<!--end::Sidebar-->

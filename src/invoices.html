@@ -1,0 +1,86 @@
+{% extends 'layout/layout.html' %}
+{% block title %}A/R Invoices{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <div class="content-header" style="background:linear-gradient(135deg,#92400e 0%,#d97706 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Accounting Module</small>
+          <h4 class="m-0 text-white fw-bold">A/R Invoices</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-receipt-cutoff text-warning fs-5"></i>
+          <span class="fw-semibold">Invoice List</span>
+          <span class="badge bg-warning text-dark ms-auto">{{ all_invoices | length }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="invoicesTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">INV #</th>
+                  <th>Invoice Date</th>
+                  <th>Due Date</th>
+                  <th>Customer Code</th>
+                  <th>Customer Name</th>
+                  <th>Status</th>
+                  <th class="text-end pe-3">Total</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for d in all_invoices %}
+                <tr>
+                  <td class="ps-3">
+                    <a href="/invoices/{{ d.DocEntry }}" class="fw-semibold text-decoration-none text-warning">{{ d.DocNum }}</a>
+                  </td>
+                  <td>{{ d.DocDate | date_format }}</td>
+                  <td>{{ d.DocDueDate | date_format }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ d.CardCode }}</span></td>
+                  <td>{{ d.CardName }}</td>
+                  <td>
+                    {% if d.DocStatus == 'O' %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">Open</span>
+                    {% elif d.DocStatus == 'C' %}
+                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Paid</span>
+                    {% else %}
+                      <span class="badge bg-light text-muted">—</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end pe-3 fw-semibold">{{ d.DocTotal | currency }}</td>
+                  <td class="text-center">
+                    <div class="d-flex gap-1 justify-content-center">
+                      <a href="/invoices/{{ d.DocEntry }}" class="btn btn-xs btn-outline-warning py-0 px-2" title="View"><i class="bi bi-eye"></i></a>
+                      <a href="/reports/invoice/{{ d.DocEntry }}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" title="Print"><i class="bi bi-printer"></i></a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+{% endblock %}
+
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#invoicesTable').DataTable({ order: [[0, 'desc']], pageLength: 25, responsive: true, columnDefs: [{ orderable: false, targets: 7 }] });
+  });
+</script>
+{% endblock %}

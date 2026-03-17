@@ -1,0 +1,541 @@
+{% extends './layout/layout.html' %}
+
+{% block content %}
+<!--begin::App Main-->
+<main class="app-main">
+    <!--begin::App Content Header-->
+    <div class="app-content-header">
+        <!--begin::Container-->
+        <div class="container-fluid">
+            <!--begin::Row-->
+            <div class="row">
+                <div class="col-sm-6">
+                    <h3 class="mb-0">Dashboard</h3>
+                </div>
+                <div class="col-sm-6">
+                    <ol class="breadcrumb float-sm-end">
+                        <li class="breadcrumb-item active" aria-current="page">Dashboard</li>
+                    </ol>
+                </div>
+            </div>
+            <!--end::Row-->
+        </div>
+        <!--end::Container-->
+    </div>
+    <!--end::App Content Header-->
+
+    <!--begin::App Content-->
+    <div class="app-content">
+        <!--begin::Container-->
+        <div class="container-fluid">
+            <!--begin::Row-->
+            <div class="row">
+                <!--begin::Col-->
+                <div class="col-lg-3 col-6">
+                    <!--begin::Small Box Widget 1-->
+                    <div class="small-box text-bg-primary">
+                        <div class="inner">
+                            <h3>150</h3>
+                            <p>New Orders</p>
+                        </div>
+                        <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path
+                                d="M2.25 2.25a.75.75 0 000 1.5h1.386c.17 0 .318.114.362.278l2.558 9.592a3.752 3.752 0 00-2.806 3.63c0 .414.336.75.75.75h15.75a.75.75 0 000-1.5H5.378A2.25 2.25 0 017.5 15h11.218a.75.75 0 00.674-.421 60.358 60.358 0 002.96-7.228.75.75 0 00-.525-.965A60.864 60.864 0 005.68 4.509l-.232-.867A1.875 1.875 0 003.636 2.25H2.25zM3.75 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0zM16.5 20.25a1.5 1.5 0 113 0 1.5 1.5 0 01-3 0z">
+                            </path>
+                        </svg>
+                        <a href="#"
+                            class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                            More info <i class="bi bi-link-45deg"></i>
+                        </a>
+                    </div>
+                    <!--end::Small Box Widget 1-->
+                </div>
+                <!--end::Col-->
+                <div class="col-lg-3 col-6">
+                    <!--begin::Small Box Widget 2-->
+                    <div class="small-box text-bg-success">
+                        <div class="inner">
+                            <h3>53<sup class="fs-5">%</sup></h3>
+                            <p>Bounce Rate</p>
+                        </div>
+                        <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path
+                                d="M18.375 2.25c-1.035 0-1.875.84-1.875 1.875v15.75c0 1.035.84 1.875 1.875 1.875h.75c1.035 0 1.875-.84 1.875-1.875V4.125c0-1.036-.84-1.875-1.875-1.875h-.75zM9.75 8.625c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v11.25c0 1.035-.84 1.875-1.875 1.875h-.75a1.875 1.875 0 01-1.875-1.875V8.625zM3 13.125c0-1.036.84-1.875 1.875-1.875h.75c1.036 0 1.875.84 1.875 1.875v6.75c0 1.035-.84 1.875-1.875 1.875h-.75A1.875 1.875 0 013 19.875v-6.75z">
+                            </path>
+                        </svg>
+                        <a href="#"
+                            class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                            More info <i class="bi bi-link-45deg"></i>
+                        </a>
+                    </div>
+                    <!--end::Small Box Widget 2-->
+                </div>
+                <!--end::Col-->
+                <div class="col-lg-3 col-6">
+                    <!--begin::Small Box Widget 3-->
+                    <div class="small-box text-bg-warning">
+                        <div class="inner">
+                            <h3 id="userRegistered">0</h3>
+                            <p>User Registrations</p>
+                        </div>
+                        <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path
+                                d="M6.25 6.375a4.125 4.125 0 118.25 0 4.125 4.125 0 01-8.25 0zM3.25 19.125a7.125 7.125 0 0114.25 0v.003l-.001.119a.75.75 0 01-.363.63 13.067 13.067 0 01-6.761 1.873c-2.472 0-4.786-.684-6.76-1.873a.75.75 0 01-.364-.63l-.001-.122zM19.75 7.5a.75.75 0 00-1.5 0v2.25H16a.75.75 0 000 1.5h2.25v2.25a.75.75 0 001.5 0v-2.25H22a.75.75 0 000-1.5h-2.25V7.5z">
+                            </path>
+                        </svg>
+                        <a href="#"
+                            class="small-box-footer link-dark link-underline-opacity-0 link-underline-opacity-50-hover">
+                            More info <i class="bi bi-link-45deg"></i>
+                        </a>
+                    </div>
+                    <!--end::Small Box Widget 3-->
+                </div>
+                <!--end::Col-->
+                <div class="col-lg-3 col-6">
+                    <!--begin::Small Box Widget 4-->
+                    <div class="small-box text-bg-danger">
+                        <div class="inner">
+                            <h3>65</h3>
+                            <p>Unique Visitors</p>
+                        </div>
+                        <svg class="small-box-icon" fill="currentColor" viewBox="0 0 24 24"
+                            xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                            <path clip-rule="evenodd" fill-rule="evenodd"
+                                d="M2.25 13.5a8.25 8.25 0 018.25-8.25.75.75 0 01.75.75v6.75H18a.75.75 0 01.75.75 8.25 8.25 0 01-16.5 0z">
+                            </path>
+                            <path clip-rule="evenodd" fill-rule="evenodd"
+                                d="M12.75 3a.75.75 0 01.75-.75 8.25 8.25 0 018.25 8.25.75.75 0 01-.75.75h-7.5a.75.75 0 01-.75-.75V3z">
+                            </path>
+                        </svg>
+                        <a href="#"
+                            class="small-box-footer link-light link-underline-opacity-0 link-underline-opacity-50-hover">
+                            More info <i class="bi bi-link-45deg"></i>
+                        </a>
+                    </div>
+                    <!--end::Small Box Widget 4-->
+                </div>
+                <!--end::Col-->
+            </div>
+            <!--end::Row-->
+
+            <!--begin::Row-->
+            <div class="row">
+                <!-- Start col -->
+                <div class="col-lg-7 connectedSortable">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h3 class="card-title">Sales Value</h3>
+                        </div>
+                        <div class="card-body">
+                            <div id="revenue-chart"></div>
+                        </div>
+                    </div>
+                    <!-- /.card -->
+                </div>
+                <div class="col-lg-5">
+                    <div class="card mb-4">
+                        <div class="card-header">
+                            <h3 class="card-title">Browser Usage</h3>
+                            <div class="card-tools">
+                                <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse">
+                                    <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                                    <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-tool" data-lte-toggle="card-remove">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- /.card-header -->
+                        <div class="card-body">
+                            <!--begin::Row-->
+                            <div class="row">
+                                <div class="col-12">
+                                    <div id="pie-chart"></div>
+                                </div>
+                                <!-- /.col -->
+                            </div>
+                            <!--end::Row-->
+                        </div>
+                        <!-- /.card-body -->
+                    </div>
+                    <!-- /.card -->
+                </div>
+            </div>
+            <!-- /.row (main row) -->
+
+            <div class="row">
+                <div class="col-md-6">
+                    <!-- USERS LIST -->
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Latest Members</h3>
+                            <div class="card-tools">
+                                <span class="badge text-bg-danger"> 8 New Members </span>
+                            </div>
+                        </div>
+                        <!-- /.card-header -->
+                        <div class="card-body p-0">
+                            <div class="row text-center m-1">
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user1-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Alexander Pierce
+                                    </a>
+                                    <div class="fs-8">Today</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user1-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Norman
+                                    </a>
+                                    <div class="fs-8">Yesterday</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user7-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Jane
+                                    </a>
+                                    <div class="fs-8">12 Jan</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user6-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        John
+                                    </a>
+                                    <div class="fs-8">12 Jan</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user2-160x160.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Alexander
+                                    </a>
+                                    <div class="fs-8">13 Jan</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user5-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Sarah
+                                    </a>
+                                    <div class="fs-8">14 Jan</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user4-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Nora
+                                    </a>
+                                    <div class="fs-8">15 Jan</div>
+                                </div>
+                                <div class="col-3 p-2">
+                                    <img class="img-fluid rounded-circle" src="./assets/img/user3-128x128.jpg"
+                                        alt="User Image" />
+                                    <a class="btn fw-bold fs-7 text-secondary text-truncate w-100 p-0" href="#">
+                                        Nadia
+                                    </a>
+                                    <div class="fs-8">15 Jan</div>
+                                </div>
+                            </div>
+                            <!-- /.users-list -->
+                        </div>
+                        <!-- /.card-body -->
+                        <div class="card-footer text-center">
+                            <a href="javascript:"
+                                class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">View
+                                All Users</a>
+                        </div>
+                        <!-- /.card-footer -->
+                    </div>
+                    <!-- /.card -->
+                </div>
+
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Recently Added Products</h3>
+                            <div class="card-tools">
+                                <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse">
+                                    <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                                    <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-tool" data-lte-toggle="card-remove">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- /.card-header -->
+                        <div class="card-body p-0">
+                            <div class="px-2">
+                                <div class="d-flex border-top py-2 px-1">
+                                    <div class="col-2">
+                                        <img src="./assets/img/default-150x150.png" alt="Product Image"
+                                            class="img-size-50" />
+                                    </div>
+                                    <div class="col-10">
+                                        <a href="javascript:void(0)" class="fw-bold">
+                                            Samsung TV
+                                            <span class="badge text-bg-warning float-end"> $1800 </span>
+                                        </a>
+                                        <div class="text-truncate">Samsung 32" 1080p 60Hz LED Smart HDTV.</div>
+                                    </div>
+                                </div>
+                                <!-- /.item -->
+                                <div class="d-flex border-top py-2 px-1">
+                                    <div class="col-2">
+                                        <img src="./assets/img/default-150x150.png" alt="Product Image"
+                                            class="img-size-50" />
+                                    </div>
+                                    <div class="col-10">
+                                        <a href="javascript:void(0)" class="fw-bold">
+                                            Bicycle
+                                            <span class="badge text-bg-info float-end"> $700 </span>
+                                        </a>
+                                        <div class="text-truncate">
+                                            26" Mongoose Dolomite Men's 7-speed, Navy Blue.
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- /.item -->
+                                <div class="d-flex border-top py-2 px-1">
+                                    <div class="col-2">
+                                        <img src="./assets/img/default-150x150.png" alt="Product Image"
+                                            class="img-size-50" />
+                                    </div>
+                                    <div class="col-10">
+                                        <a href="javascript:void(0)" class="fw-bold">
+                                            Xbox One
+                                            <span class="badge text-bg-danger float-end"> $350 </span>
+                                        </a>
+                                        <div class="text-truncate">
+                                            Xbox One Console Bundle with Halo Master Chief Collection.
+                                        </div>
+                                    </div>
+                                </div>
+                                <!-- /.item -->
+                                <div class="d-flex border-top py-2 px-1">
+                                    <div class="col-2">
+                                        <img src="./assets/img/default-150x150.png" alt="Product Image"
+                                            class="img-size-50" />
+                                    </div>
+                                    <div class="col-10">
+                                        <a href="javascript:void(0)" class="fw-bold">
+                                            PlayStation 4
+                                            <span class="badge text-bg-success float-end"> $399 </span>
+                                        </a>
+                                        <div class="text-truncate">PlayStation 4 500GB Console (PS4)</div>
+                                    </div>
+                                </div>
+                                <!-- /.item -->
+                            </div>
+                        </div>
+                        <!-- /.card-body -->
+                        <div class="card-footer text-center">
+                            <a href="javascript:void(0)" class="uppercase"> View All Products </a>
+                        </div>
+                        <!-- /.card-footer -->
+                    </div>
+                </div>
+            </div>
+
+            <div class="row mt-4">
+                <div class="col-lg-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Latest Orders</h3>
+                            <div class="card-tools">
+                                <button type="button" class="btn btn-tool" data-lte-toggle="card-collapse">
+                                    <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                                    <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
+                                </button>
+                                <button type="button" class="btn btn-tool" data-lte-toggle="card-remove">
+                                    <i class="bi bi-x-lg"></i>
+                                </button>
+                            </div>
+                        </div>
+                        <!-- /.card-header -->
+                        <div class="card-body p-0">
+                            <div class="table-responsive">
+                                <table class="table m-0">
+                                    <thead>
+                                        <tr>
+                                            <th>Order ID</th>
+                                            <th>Item</th>
+                                            <th>Status</th>
+                                            <th>Popularity</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR9842</a>
+                                            </td>
+                                            <td>Call of Duty IV</td>
+                                            <td><span class="badge text-bg-success"> Shipped </span></td>
+                                            <td>
+                                                <div id="table-sparkline-1"></div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR1848</a>
+                                            </td>
+                                            <td>Samsung Smart TV</td>
+                                            <td><span class="badge text-bg-warning">Pending</span></td>
+                                            <td>
+                                                <div id="table-sparkline-2"></div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR7429</a>
+                                            </td>
+                                            <td>iPhone 6 Plus</td>
+                                            <td><span class="badge text-bg-danger"> Delivered </span></td>
+                                            <td>
+                                                <div id="table-sparkline-3"></div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR7429</a>
+                                            </td>
+                                            <td>Samsung Smart TV</td>
+                                            <td><span class="badge text-bg-info">Processing</span></td>
+                                            <td>
+                                                <div id="table-sparkline-4"></div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR1848</a>
+                                            </td>
+                                            <td>Samsung Smart TV</td>
+                                            <td><span class="badge text-bg-warning">Pending</span></td>
+                                            <td>
+                                                <div id="table-sparkline-5"></div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR7429</a>
+                                            </td>
+                                            <td>iPhone 6 Plus</td>
+                                            <td><span class="badge text-bg-danger"> Delivered </span></td>
+                                            <td>
+                                                <div id="table-sparkline-6"></div>
+                                            </td>
+                                        </tr>
+                                        <tr>
+                                            <td>
+                                                <a href="pages/examples/invoice.html"
+                                                    class="link-primary link-offset-2 link-underline-opacity-25 link-underline-opacity-100-hover">OR9842</a>
+                                            </td>
+                                            <td>Call of Duty IV</td>
+                                            <td><span class="badge text-bg-success">Shipped</span></td>
+                                            <td>
+                                                <div id="table-sparkline-7"></div>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+
+                        <div class="card-footer clearfix">
+                            <a href="javascript:void(0)" class="btn btn-sm btn-primary float-start">
+                                Place New Order
+                            </a>
+                            <a href="javascript:void(0)" class="btn btn-sm btn-secondary float-end">
+                                View All Orders
+                            </a>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!--end::Container-->
+    </div>
+    <!--end::App Content-->
+
+    <ul id="rows">
+    </ul>
+</main>
+<!--end::App Main-->
+
+{% endblock %}
+
+
+{% block script %}
+<script>
+    $(document).ready(function () {
+        let dashboardInterval = null;
+
+        function loadDashboard() {
+            $.get("/api/dashboard", function (data) {
+                console.log(data)
+                const $rows = $("#userRegistered");
+                $rows.text(data);
+
+            }).fail(function () {
+                console.error("Failed to load dashboard data.");
+            });
+        }
+
+        function startRefresh() {
+            if (!dashboardInterval) {
+                console.log("Refresh: STARTED");
+                loadDashboard();
+                dashboardInterval = setInterval(loadDashboard, 5000);
+            }
+        }
+
+        function stopRefresh() {
+            if (dashboardInterval) {
+                console.log("Refresh: STOPPED");
+                clearInterval(dashboardInterval);
+                dashboardInterval = null;
+            }
+        }
+
+        startRefresh();
+
+        $(document).on("visibilitychange", function () {
+            if (document.hidden) {
+                stopRefresh();
+            } else {
+                startRefresh();
+            }
+        });
+    });
+
+    const pie_chart_options = {
+        series: [700, 500, 400, 600, 300],
+        chart: {
+            type: 'donut',
+        },
+        labels: ['Orders', 'Delivery', 'Invoice', 'Incoming Payments', 'Credit Memo'],
+        dataLabels: {
+            enabled: false,
+        },
+        colors: ['#0d6efd', '#20c997', '#ffc107', '#d63384', '#6f42c1', '#adb5bd'],
+    };
+
+    const pie_chart = new ApexCharts(document.querySelector('#pie-chart'), pie_chart_options);
+    pie_chart.render();
+</script>
+{% endblock %}

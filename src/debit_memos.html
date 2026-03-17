@@ -1,0 +1,70 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Debit Memos{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+  <div class="content-header" style="background:linear-gradient(135deg,#1e40af 0%,#3b82f6 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Accounting Module</small>
+          <h4 class="m-0 text-white fw-bold">Debit Memos</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-plus-circle text-primary fs-5"></i>
+          <span class="fw-semibold">Debit Memo List</span>
+          <span class="badge bg-primary ms-auto">{{ all_debit_memos | length }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="debitMemosTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">DM #</th>
+                  <th>Date</th>
+                  <th>Customer Code</th>
+                  <th>Customer Name</th>
+                  <th class="text-end pe-3">Total</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for d in all_debit_memos %}
+                <tr>
+                  <td class="ps-3">
+                    <a href="/debit-memos/{{ d.DocEntry }}" class="fw-semibold text-decoration-none text-primary">{{ d.DocNum }}</a>
+                  </td>
+                  <td>{{ d.DocDate | date_format }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ d.CardCode }}</span></td>
+                  <td>{{ d.CardName }}</td>
+                  <td class="text-end pe-3 fw-semibold">{{ d.DocTotal | currency }}</td>
+                  <td class="text-center">
+                    <a href="/debit-memos/{{ d.DocEntry }}" class="btn btn-xs btn-outline-primary py-0 px-2"><i class="bi bi-eye"></i></a>
+                    <a href="/reports/debit-memo/{{ d.DocEntry }}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2"><i class="bi bi-printer"></i></a>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#debitMemosTable').DataTable({ order: [[0, 'desc']], pageLength: 25, responsive: true, columnDefs: [{ orderable: false, targets: 5 }] });
+  });
+</script>
+{% endblock %}
+{% endblock %}

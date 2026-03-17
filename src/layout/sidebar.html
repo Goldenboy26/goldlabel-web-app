@@ -1,0 +1,91 @@
+<!--begin::Sidebar-->
+<aside class="app-sidebar bg-body-secondary shadow" data-bs-theme="dark">
+  <!--begin::Sidebar Brand-->
+  <div class="sidebar-brand">
+    <!--begin::Brand Link-->
+    <a href="{{ url_for('dashboard') }}" class="brand-link">
+      <span class="brand-text fw-light">Gold Label</span>
+    </a>
+    <!--end::Brand Link-->
+  </div>
+  <!--end::Sidebar Brand-->
+
+  <!--begin::Sidebar Wrapper-->
+  <div class="sidebar-wrapper">
+    <nav class="mt-2">
+      <!--begin::Sidebar Menu-->
+      <ul class="nav sidebar-menu flex-column" data-lte-toggle="treeview" role="navigation" aria-label="Main navigation"
+        data-accordion="false" id="navigation">
+
+        <li class="nav-item">
+          <a href="/orders" class="nav-link {% if request.url.path == '/orders' %}active{% endif %}">
+            <i class="nav-icon "></i>
+            <p>Sales Order</p>
+          </a>
+        </li>
+
+        <li class="nav-item">
+          <a href="/deliveries" class="nav-link {% if request.url.path == '/deliveries' %}active{% endif %}">
+            <i class="nav-icon "></i>
+            <p>Deliveries</p>
+          </a>
+        </li>
+
+        <li class="nav-item">
+          <a href="/deliveries/market" class="nav-link {% if request.url.path == '/picklists' %}active{% endif %}">
+            <i class="nav-icon "></i>
+            <p>Deliveries by Market</p>
+          </a>
+        </li>
+
+         <li class="nav-item">
+          <a href="/picklists" class="nav-link {% if request.url.path == '/picklists' %}active{% endif %}">
+            <i class="nav-icon "></i>
+            <p>Picklist</p>
+          </a>
+        </li>
+
+         <li class="nav-item">
+          <a href="/invoices" class="nav-link {% if request.url.path == '/invoices' %}active{% endif %}">
+            <i class="nav-icon "></i>
+            <p>Invoices</p>
+          </a>
+        </li>
+
+        <li class="nav-item">
+          <a href="/credit-memos" class="nav-link {% if request.url.path == '/credit-memo' %}active{% endif %}">
+            <i class="nav-icon "></i>
+            <p>Credit Memo</p>
+          </a>
+        </li>
+
+        {% if accessible_pages %} {% for page in accessible_pages %}
+        <li class="nav-item">
+          <a href="{{ page.path }}" class="nav-link {% if request.url.path == page.path %}active{% endif %}">
+            <i class="nav-icon {{ page.icon or 'bi bi-file' }}"></i>
+            <p>{{ page.name }}</p>
+          </a>
+        </li>
+        {% endfor %} {% else %}
+        <!-- Fallback if accessible_pages not available -->
+        <li class="nav-item">
+          <a href="/dashboard" class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}">
+            <i class="nav-icon bi bi-speedometer"></i>
+            <p>Dashboard 1</p>
+          </a>
+        </li>
+        {% endif %} {% if user and user.roles %} {% for role in user.roles %} {% if role.name|lower in ['admin', 'manager'] %}
+        <li class="nav-item">
+          <a href="/admin" class="nav-link {% if request.url.path == '/admin' %}active{% endif %}">
+            <i class="nav-icon bi bi-gear"></i>
+            <p>Admin</p>
+          </a>
+        </li>
+        {% endif %} {% endfor %} {% endif %}
+      </ul>
+      <!--end::Sidebar Menu-->
+    </nav>
+  </div>
+  <!--end::Sidebar Wrapper-->
+</aside>
+<!--end::Sidebar-->

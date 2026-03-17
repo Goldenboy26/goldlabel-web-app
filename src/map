@@ -1,0 +1,513 @@
+<div class="col-lg-5 connectedSortable">
+                <div class="card text-white bg-primary bg-gradient border-primary mb-4">
+                  <div class="card-header border-0">
+                    <h3 class="card-title">Sales Value</h3>
+                    <div class="card-tools">
+                      <button
+                        type="button"
+                        class="btn btn-primary btn-sm"
+                        data-lte-toggle="card-collapse"
+                      >
+                        <i data-lte-icon="expand" class="bi bi-plus-lg"></i>
+                        <i data-lte-icon="collapse" class="bi bi-dash-lg"></i>
+                      </button>
+                    </div>
+                  </div>
+                  <div class="card-body"><div id="world-map" style="height: 220px"></div></div>
+                  <div class="card-footer border-0">
+                    <!--begin::Row-->
+                    <div class="row">
+                      <div class="col-4 text-center">
+                        <div id="sparkline-1" class="text-dark"></div>
+                        <div class="text-white">Visitors</div>
+                      </div>
+                      <div class="col-4 text-center">
+                        <div id="sparkline-2" class="text-dark"></div>
+                        <div class="text-white">Online</div>
+                      </div>
+                      <div class="col-4 text-center">
+                        <div id="sparkline-3" class="text-dark"></div>
+                        <div class="text-white">Sales</div>
+                      </div>
+                    </div>
+                    <!--end::Row-->
+                  </div>
+                </div>
+              </div>
+
+
+
+
+             {% set pct = ((l.PickedQuantity | default(0)) / (l.RequiredQty | default(1)) * 100) | int %}
+                        <div class="d-flex align-items-center justify-content-end gap-2">
+<!--                          <div class="progress flex-grow-1" style="height:6px;min-width:60px;">-->
+<!--                            <div class="progress-bar bg-success" style="width:{{ pct }}%"></div>-->
+<!--                          </div>-->
+                          <span class="fw-semibold">{{ l.PickedQuantity | default(0) }}</span>
+                        </div>
+
+
+
+                        <!--                      <th>Warehouse</th>-->
+<!--                      {###           <td><span class="badge bg-secondary bg-opacity-10 text-secondary">{{ d.WarehouseCode }}</span></td> ###}-->
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+========================== picklist ==========================
+
+{% extends 'layout/layout.html' %}
+{% block title %}Pick Lists{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <div class="content-header" style="background:linear-gradient(135deg,#7c3aed 0%,#a855f7 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Picklist Module</small>
+          <h4 class="m-0 text-white fw-bold">Pick Lists</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-clipboard-check text-purple fs-5" style="color:#7c3aed"></i>
+          <span class="fw-semibold">Pick Lists</span>
+          <span class="badge ms-auto" style="background:#7c3aed;">{{ all_picklists | length }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="picklistsTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">Picklist #</th>
+                  <th>Name</th>
+                  <th>Pick Date</th>
+                  <th>Status</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for p in all_picklists %}
+                <tr>
+                  <td class="ps-3">
+                    <a href="/picklists/{{ p.Absoluteentry }}" class="fw-semibold text-decoration-none" style="color:#7c3aed;">
+                      {{ p.Absoluteentry }}
+                    </a>
+                  </td>
+                  <td>{{ p.Name | default('—') }}</td>
+                  <td>{{ p.PickDate | date_format }}</td>
+                  <td>
+                    {% if p.PickListsLines | length > 0 %}
+                      {% if p.PickListsLines[0].PickStatus == 'ps_Closed' %}
+                        <span class="badge bg-success-subtle text-success border border-success-subtle">Closed</span>
+                      {% elif p.PickListsLines[0].PickStatus == 'ps_Picked' %}
+                        <span class="badge bg-secondary-subtle text-success border border-secondary-subtle">Picked</span>
+                      {% elif p.PickListsLines[0].PickStatus == 'ps_Released' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">Released</span>
+                      {% elif p.PickListsLines[0].PickStatus == 'ps_PartiallyPicked' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">Partially Picked</span>
+                      {% elif p.PickListsLines[0].PickStatus == 'ps_PartiallyDelivered' %}
+                        <span class="badge bg-info-subtle text-info border border-info-subtle">Partially Delivered</span>
+                      {% else %}
+                        <span class="badge bg-warning-subtle text-warning border border-warning-subtle">Pending</span>
+                      {% endif %}
+                    {% else %}
+                      No Items Found
+                    {% endif %}
+
+                  </td>
+                  <td class="text-center">
+                    <div class="d-flex gap-1 justify-content-center">
+                      <a href="/picklists/{{ p.Absoluteentry }}" class="btn btn-xs py-0 px-2" style="border-color:#7c3aed;color:#7c3aed;" title="View"><i class="bi bi-eye"></i></a>
+                      <a href="/reports/pick-list/{{ p.Absoluteentry }}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" title="Print"><i class="bi bi-printer"></i></a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#picklistsTable').DataTable({ order: [[0, 'desc']], pageLength: 25, responsive: true, columnDefs: [{ orderable: false, targets: 4 }] });
+  });
+</script>
+{% endblock %}
+
+
+
+
+
+
+
+
+==================== Response ======================
+{"status": resp.status_code, "result": resp.json()}
+
+
+
+=================== Temporary ========================
+
+{% if d.DocumentLines and d.DocumentLines|length > 0 %}
+    {{ i.TotalWeight }}
+{% endif %}
+
+====================== MarketDetails ===========================
+  <th>Market Name</th>
+                  <td>
+                    {% if d.BPDetails and d.BPDetails[0].MarketDetails %}
+                        {{ d.BPDetails[0].MarketDetails.Name }}
+                    {% else %}
+                        —
+                    {% endif %}
+                  </td>
+
+
+
+
+
+
+
+
+
+======================== JSON ============================
+{% extends 'layout/layout.html' %}
+{% block title %}Deliveries{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <div class="content-header" style="background:linear-gradient(135deg,#065f46 0%,#059669 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Inventory Module</small>
+          <h4 class="m-0 text-white fw-bold">Delivery Notes</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-truck text-success fs-5"></i>
+          <span class="fw-semibold">Delivery Notes List</span>
+          <span class="badge bg-success ms-auto">{{ all_deliveries | length }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="deliveriesTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">DN #</th>
+                  <th>Posting Date</th>
+                  <th>Delivery Date</th>
+                  <th>Customer Code</th>
+                  <th>Customer Name</th>
+                  <th>Market Name</th>
+                  <th>Status</th>
+<!--                  <th class="text-end pe-3">TR #</th>-->
+                  <th class="text-end pe-3">Total</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+  $('#deliveriesTable').DataTable({
+    processing: true,
+    serverSide: true,
+    ajax: "/deliveries/test",
+    pageLength: 25,
+    order: [[0, "desc"]],
+    responsive: true,
+
+    columns: [
+        { data: "DocNum",
+          render: function(data, type, row){
+              return `<a href="/deliveries/${row.DocEntry}" class="fw-semibold text-success text-decoration-none">${data}</a>`;
+          }
+        },
+        { data: "DocDate" },
+        { data: "DocDueDate" },
+        { data: "CardCode" },
+        { data: "CardName" },
+         {
+            data: "BPDetails",
+            render: function(data, type, row) {
+                if (data && data.MarketDetails && data.MarketDetails.Name) {
+                    return data.MarketDetails.Name;
+                }
+                return "—";
+            }
+        },
+        { data: "DocumentStatus" },
+<!--        { data: "TRNumber" },-->
+        { data: "DocTotal" },
+        { data: "DocEntry",
+          render: function(data){
+              return `
+                <div class="d-flex gap-1 justify-content-center">
+                    <a href="/deliveries/${data}" class="btn btn-xs btn-outline-success py-0 px-2">
+                        <i class="bi bi-eye"></i>
+                    </a>
+                    <a href="/reports/delivery/${data}/pdf" target="_blank"
+                       class="btn btn-xs btn-outline-secondary py-0 px-2">
+                        <i class="bi bi-printer"></i>
+                    </a>
+                </div>`;
+          }
+        }
+    ],
+
+    columnDefs: [
+        { orderable:false, targets:[8] }
+    ]
+});
+</script>
+{% endblock %}
+
+
+
+
+
+================================ SYNC Database ===============================
+Great 👍 — here is a **clean production-style sync service** for customers from **SAP Business One Service Layer** into your **local database**. This pattern is commonly used so your web app queries **your DB (fast)** instead of SAP directly.
+
+---
+
+# 1️⃣ Database Tables
+
+### Customers table
+
+Example SQL Server table:
+
+```sql
+CREATE TABLE customers (
+    CardCode NVARCHAR(50) PRIMARY KEY,
+    CardName NVARCHAR(255),
+    GroupCode INT,
+    UpdateDate DATE
+);
+```
+
+### Sync log table
+
+Stores the last sync time.
+
+```sql
+CREATE TABLE sync_log (
+    entity NVARCHAR(50) PRIMARY KEY,
+    last_sync DATETIME
+);
+```
+
+Insert initial value:
+
+```sql
+INSERT INTO sync_log VALUES ('customers', '2000-01-01');
+```
+
+---
+
+# 2️⃣ Python Sync Function
+
+```python
+from datetime import datetime
+import pyodbc
+
+def sync_customers(self):
+
+    # 1️⃣ get last sync time
+    conn = pyodbc.connect(DB_CONNECTION)
+    cursor = conn.cursor()
+
+    cursor.execute(
+        "SELECT last_sync FROM sync_log WHERE entity='customers'"
+    )
+    last_sync = cursor.fetchone()[0]
+
+    # 2️⃣ fetch new/updated customers from SAP
+    url = f"{self.base_url}/BusinessPartners"
+
+    params = {
+        "$select": "CardCode,CardName,GroupCode,UpdateDate",
+        "$filter": f"UpdateDate ge '{last_sync}'"
+    }
+
+    resp = self.session.get(url, params=params, verify=False)
+
+    if resp.status_code != 200:
+        print("SAP request failed")
+        return
+
+    customers = resp.json().get("value", [])
+
+    # 3️⃣ UPSERT into local DB
+    for c in customers:
+
+        cursor.execute("""
+        MERGE customers AS target
+        USING (SELECT ? AS CardCode) AS source
+        ON target.CardCode = source.CardCode
+        WHEN MATCHED THEN
+            UPDATE SET
+                CardName=?,
+                GroupCode=?,
+                UpdateDate=?
+        WHEN NOT MATCHED THEN
+            INSERT (CardCode, CardName, GroupCode, UpdateDate)
+            VALUES (?, ?, ?, ?);
+        """,
+        c["CardCode"],
+
+        c["CardName"],
+        c["GroupCode"],
+        c["UpdateDate"],
+
+        c["CardCode"],
+        c["CardName"],
+        c["GroupCode"],
+        c["UpdateDate"]
+        )
+
+    # 4️⃣ update last sync
+    cursor.execute("""
+        UPDATE sync_log
+        SET last_sync=?
+        WHERE entity='customers'
+    """, datetime.now())
+
+    conn.commit()
+```
+
+---
+
+# 3️⃣ Scheduler (automatic sync)
+
+Run every **5 minutes**.
+
+```python
+import schedule
+import time
+
+schedule.every(5).minutes.do(sync_customers)
+
+while True:
+    schedule.run_pending()
+    time.sleep(1)
+```
+
+---
+
+# 4️⃣ Pagination Support (Important)
+
+SAP Service Layer returns **max 20 records per page** by default.
+You must follow `@odata.nextLink`.
+
+Example:
+
+```python
+url = f"{self.base_url}/BusinessPartners?$filter=UpdateDate ge '{last_sync}'"
+
+while url:
+
+    resp = self.session.get(url, verify=False)
+    data = resp.json()
+
+    customers = data.get("value", [])
+
+    # process customers here
+
+    url = data.get("@odata.nextLink")
+
+    if url and not url.startswith("http"):
+        url = f"{self.base_url}/{url}"
+```
+
+---
+
+# 5️⃣ Final Architecture
+
+```
+SAP Business One
+        │
+        │ Service Layer
+        ▼
+Sync Worker (every 5 min)
+        │
+        ▼
+Local SQL Database
+        │
+        ▼
+FastAPI + DataTables
+```
+
+Benefits:
+
+✔ no SAP API overload
+✔ much faster dashboards
+✔ offline-safe
+✔ scalable
+
+---
+
+# 🚀 Pro Tip (Very Important)
+
+Instead of syncing **only customers**, most SAP apps sync:
+
+* BusinessPartners
+* Items
+* SalesOrders
+* Deliveries
+* PickLists
+* Invoices
+
+Then the web app becomes **very fast** because it queries only the local DB.
+
+---
+
+✅ If you'd like, I can also show you a **much more powerful sync pattern used in large SAP B1 systems** that reduces API calls by **90%** using **`UpdateTime + UpdateDate` incremental sync**. It's the method SAP consultants usually implement.
+
+

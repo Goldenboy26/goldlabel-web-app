@@ -1,0 +1,129 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Deliveries{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <div class="content-header" style="background:linear-gradient(135deg,#065f46 0%,#059669 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Inventory Module</small>
+          <h4 class="m-0 text-white fw-bold">Delivery Notes</h4>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+        <div class="col-6 mb-2">
+              <div class="col-6 mb-2">
+                <form id="marketSearchForm">
+                    <input type="search" name="market" placeholder="Search a Market..." class="form-control form-control-sm" />
+                    <button type="button" class="btn btn-sm btn-success mt-1" id="search_market">Search</button>
+                </form>
+            </div>
+        </div>
+
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-truck text-success fs-5"></i>
+          <span class="fw-semibold">Delivery Notes List</span>
+          <span class="badge bg-success ms-auto">{{ all_deliveries | length }}</span>
+        </div>
+
+
+
+        <div class="card-body p-0">
+
+            <div class="table-responsive">
+            <table class="table table-hover mb-0" id="deliveriesTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">DN #</th>
+                  <th>Posting Date</th>
+                  <th>Delivery Date</th>
+                  <th>Customer Code</th>
+                  <th>Customer Name</th>
+                  <th>Status</th>
+                  <th class="text-end pe-3">Total</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+    $(document).ready(function(){
+
+        let table = $('#deliveriesTable').DataTable({
+            order: [[0, 'desc']],
+            pageLength: 25,
+            responsive: true,
+
+            columnDefs: [
+                { orderable: false, targets: 7 } // actions column
+            ],
+
+            ajax: {
+                url: "/deliveries/market/search",
+                type: "GET",
+                data: function (d) {
+                    d.market = $('input[name="market"]').val();
+                },
+                dataSrc: "data"
+            },
+
+            columns: [
+                {
+                    data: "DocNum",
+                    render: function (data, type, row) {
+                        return `<a href="/deliveries/${row.DocEntry}" class="fw-semibold text-success text-decoration-none">${data}</a>`;
+                    }
+                },
+                { data: "DocDate" },
+                { data: "DocDueDate" },
+                { data: "CardCode" },
+                { data: "CardName" },
+                { data: "DocumentStatus" },
+                { data: "DocTotal" },
+                {
+                    data: "DocEntry",
+                    render: function (data) {
+                        return `
+                        <div class="d-flex gap-1 justify-content-center">
+                            <a href="/deliveries/${data}" class="btn btn-xs btn-outline-success py-0 px-2">
+                                <i class="bi bi-eye"></i>
+                            </a>
+                            <a href="/reports/delivery/${data}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2">
+                                <i class="bi bi-printer"></i>
+                            </a>
+                        </div>`;
+                    }
+                }
+            ]
+        });
+
+
+        $('#search_market').on('click', function (e) {
+            e.preventDefault();
+            table.ajax.reload(null, false);
+        });
+
+
+    });
+
+</script>
+{% endblock %}

@@ -1,0 +1,86 @@
+{% extends 'layout/layout.html' %}
+{% block content %}
+
+<!--begin::Content Wrapper-->
+<div class="content-wrapper">
+  <!--begin::Content Header-->
+  <div class="content-header">
+    <div class="container-fluid">
+      <div class="row mb-2">
+        <div class="col-sm-6">
+          <h1 class="m-0">Sales Orders</h1>
+        </div>
+      </div>
+    </div>
+  </div>
+  <!--end::Content Header-->
+
+
+  <!--begin::Main Content-->
+  <section class="content">
+    <div class="container-fluid">
+      <!-- Page Management Section -->
+            <div class="row">
+                <div class="col-md-12">
+                    <div class="card">
+                        <div class="card-header">
+                            <h3 class="card-title">Sales Order</h3>
+                            <div class="float-right">
+                                <button
+                                    class="btn btn-primary btn-sm"
+                                    onclick="showCreatePageModal()"
+                                >
+                                    <i class="fas fa-plus"></i> Create Sales Order
+                                </button>
+                            </div>
+                        </div>
+            <div class="card-body">
+              <table class="table table-bordered table-striped" id="deliveriesTable">
+                <thead>
+                  <tr>
+                    <th>ID</th>
+                    <th>Posting Date</th>
+                    <th>Delivery Date</th>
+                    <th>Customer Name</th>
+                    <th>Customer Code</th>
+                    <th>Total</th>
+                  </tr>
+                </thead>
+                <tbody id="pagesTableBody">
+                  {% for d in all_sales_orders %}
+                    <tr>
+                      <td>
+                          <a href="/orders/{{ d.DocEntry }}" target="_blank">
+                            {{ d.DocNum }}
+                          </a>
+                      </td>
+                      <td>{{ d.DocDate | date_format }}</td>
+                      <td>  {{ d.DocDueDate | date_format }}</td>
+                      <td>  {{ d.CardCode }}</td>
+                      <td>  {{ d.CardName }}</td>
+                      <td>  {{ d.DocTotal }}</td>
+                    </tr>
+                  {% endfor %}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+  <!--end::Main Content-->
+</div>
+<!--end::Content Wrapper-->
+
+
+{%block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#deliveriesTable').DataTable();
+  });
+
+</script>
+{% endblock %}
+{% endblock %}

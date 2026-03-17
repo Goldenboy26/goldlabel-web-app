@@ -1,0 +1,114 @@
+<!-- ═══════════════════════════════════════════════════════════
+     credit_memo.html
+═══════════════════════════════════════════════════════════ -->
+{% extends 'layout/layout.html' %}
+{% block title %}Credit Memo #{{ credit_memo.DocNum }}{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+  <div class="content-header" style="background:linear-gradient(135deg,#991b1b 0%,#dc2626 100%);padding:18px 24px;margin-bottom:0;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Accounting Module</small>
+          <h4 class="m-0 text-white fw-bold">A/R Credit Memo &nbsp;<span style="opacity:.7">#{{ credit_memo.DocNum }}</span></h4>
+        </div>
+        <div class="d-flex gap-2">
+          <a href="/credit-memos" class="btn btn-sm btn-outline-light"><i class="bi bi-list-ul me-1"></i>All</a>
+          <a href="/reports/credit-memo/{{ credit_memo.DocEntry }}/pdf" target="_blank" class="btn btn-sm btn-warning text-dark fw-semibold"><i class="bi bi-printer-fill me-1"></i>Print</a>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-0">
+    <div class="container-fluid pt-3">
+      <div class="row g-3">
+        <div class="col-lg-8">
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+              <i class="bi bi-dash-circle text-danger fs-5"></i>
+              <span class="fw-semibold">Credit Memo Details</span>
+            </div>
+            <div class="card-body">
+              <div class="row g-3">
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Code</label>
+                  <div class="fw-semibold">{{ credit_memo.CardCode | default('—') }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Customer Name</label>
+                  <div class="fw-semibold">{{ credit_memo.CardName | default('—') }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Date</label>
+                  <div>{{ credit_memo.DocDate | date_format }}</div>
+                </div>
+                <div class="col-sm-6">
+                  <label class="form-label text-muted small mb-1">Ref Invoice</label>
+                  <div>{{ credit_memo.BaseRef | default('—') }}</div>
+                </div>
+                <div class="col-12">
+                  <label class="form-label text-muted small mb-1">Remarks</label>
+                  <div>{{ credit_memo.Comments | default('—') }}</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="col-lg-4">
+          <div class="card shadow-sm border-0" style="background:linear-gradient(135deg,#991b1b,#dc2626);">
+            <div class="card-body text-white">
+              <div class="small text-white-50 mb-1">Credit Amount</div>
+              <div class="fs-3 fw-bold">({{ credit_memo.DocTotal | currency }})</div>
+            </div>
+          </div>
+        </div>
+        <div class="col-12">
+          <div class="card shadow-sm border-0">
+            <div class="card-header bg-white border-bottom py-2 d-flex gap-2 align-items-center">
+              <i class="bi bi-table text-danger fs-5"></i><span class="fw-semibold">Lines</span>
+              <span class="badge bg-light text-dark ms-auto">{{ credit_memo.get('DocumentLines', []) | length }}</span>
+            </div>
+            <div class="card-body p-0">
+              <div class="table-responsive">
+                <table class="table table-hover mb-0" id="linesTable">
+                  <thead style="background:#f8f9fa;">
+                    <tr>
+                      <th class="ps-3">#</th><th>Item Code</th><th>Description</th>
+                      <th class="text-end">Qty</th><th class="text-end">Unit Price</th><th class="text-end pe-3">Amount</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {% for d in credit_memo.get('DocumentLines', []) %}
+                    <tr>
+                      <td class="ps-3 text-muted">{{ d.LineNum }}</td>
+                      <td><span class="badge bg-light text-dark border">{{ d.ItemCode }}</span></td>
+                      <td>{{ d.ItemDescription }}</td>
+                      <td class="text-end">{{ d.Quantity }}</td>
+                      <td class="text-end">{{ d.Price | currency }}</td>
+                      <td class="text-end pe-3 fw-semibold text-danger">({{ d.LineTotal | currency }})</td>
+                    </tr>
+                    {% endfor %}
+                  </tbody>
+                  <tfoot>
+                    <tr style="background:#fff5f5;">
+                      <td colspan="5" class="text-end fw-bold ps-3">TOTAL CREDIT</td>
+                      <td class="text-end pe-3 fw-bold text-danger fs-6">({{ credit_memo.DocTotal | currency }})</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</div>
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () { $('#linesTable').DataTable({ paging:false, searching:false, info:false }); });
+</script>
+{% endblock %}
+{% endblock %}

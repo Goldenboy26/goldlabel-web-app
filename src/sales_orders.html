@@ -1,0 +1,132 @@
+{% extends 'layout/layout.html' %}
+{% block title %}Sales Orders{% endblock %}
+{% block content %}
+
+<div class="content-wrapper">
+
+  <div class="content-header" style="background:linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%);padding:18px 24px;">
+    <div class="container-fluid">
+      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+        <div>
+          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Sales Module</small>
+          <h4 class="m-0 text-white fw-bold">Sales Orders</h4>
+        </div>
+        <a href="/orders/create" class="btn btn-warning btn-sm fw-semibold text-dark">
+          <i class="bi bi-plus-circle me-1"></i> New Sales Order
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <section class="content mt-3">
+    <div class="container-fluid">
+
+      <!-- Stats Row -->
+      <div class="row g-3 mb-3">
+        <div class="col-sm-3">
+          <div class="card border-0 shadow-sm text-center py-3">
+            <div class="fs-2 fw-bold text-primary" id="stat-total">{{ all_sales_orders | length }}</div>
+            <div class="small text-muted">Total Orders</div>
+          </div>
+        </div>
+        <div class="col-sm-3">
+          <div class="card border-0 shadow-sm text-center py-3">
+            <div class="fs-2 fw-bold text-success" id="stat-open">
+              {{ all_sales_orders | selectattr('DocStatus', 'equalto', 'O') | list | length }}
+            </div>
+            <div class="small text-muted">Open</div>
+          </div>
+        </div>
+        <div class="col-sm-3">
+          <div class="card border-0 shadow-sm text-center py-3">
+            <div class="fs-2 fw-bold text-secondary" id="stat-closed">
+              {{ all_sales_orders | selectattr('DocStatus', 'equalto', 'C') | list | length }}
+            </div>
+            <div class="small text-muted">Closed</div>
+          </div>
+        </div>
+        <div class="col-sm-3">
+          <div class="card border-0 shadow-sm text-center py-3">
+            <div class="fs-2 fw-bold text-info" id="stat-amount">
+              {{ all_sales_orders | sum(attribute='DocTotal') | currency }}
+            </div>
+            <div class="small text-muted">Total Amount</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card shadow-sm border-0">
+        <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+          <i class="bi bi-receipt text-primary fs-5"></i>
+          <span class="fw-semibold">Sales Orders List</span>
+          <span class="badge bg-primary ms-auto">{{ all_sales_orders | length }}</span>
+        </div>
+        <div class="card-body p-0">
+          <div class="table-responsive">
+            <table class="table table-hover mb-0" id="salesOrdersTable">
+              <thead style="background:#f8f9fa;">
+                <tr>
+                  <th class="ps-3">SO #</th>
+                  <th>Posting Date</th>
+                  <th>Delivery Date</th>
+                  <th>Customer Code</th>
+                  <th>Customer Name</th>
+                  <th>Status</th>
+                  <th class="text-end pe-3">Total</th>
+                  <th class="text-center">Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for d in all_sales_orders %}
+                <tr>
+                  <td class="ps-3">
+                    <a href="/orders/{{ d.DocEntry }}" class="fw-semibold text-primary text-decoration-none">
+                      {{ d.DocNum }}
+                    </a>
+                  </td>
+                  <td>{{ d.DocDate | date_format }}</td>
+                  <td>{{ d.DocDueDate | date_format }}</td>
+                  <td><span class="badge bg-light text-dark border">{{ d.CardCode }}</span></td>
+                  <td>{{ d.CardName }}</td>
+                  <td>
+                    {% if d.DocStatus == 'O' %}
+                      <span class="badge bg-success-subtle text-success border border-success-subtle">Open</span>
+                    {% elif d.DocStatus == 'C' %}
+                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Closed</span>
+                    {% else %}
+                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ d.DocStatus }}</span>
+                    {% endif %}
+                  </td>
+                  <td class="text-end pe-3 fw-semibold">{{ d.DocTotal | currency }}</td>
+                  <td class="text-center">
+                    <div class="d-flex gap-1 justify-content-center">
+                      <a href="/orders/{{ d.DocEntry }}" class="btn btn-xs btn-outline-primary py-0 px-2" title="View"><i class="bi bi-eye"></i></a>
+                      <a href="/reports/sales-order/{{ d.DocEntry }}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" title="Print"><i class="bi bi-printer"></i></a>
+                      <a href="/chain/{{ d.DocEntry }}" class="btn btn-xs btn-outline-info py-0 px-2" title="Document Chain"><i class="bi bi-diagram-3"></i></a>
+                    </div>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+</div>
+{% endblock %}
+
+{% block script %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    $('#salesOrdersTable').DataTable({
+      order: [[0, 'desc']],
+      pageLength: 25,
+      responsive: true,
+      columnDefs: [{ orderable: false, targets: 7 }]
+    });
+  });
+</script>
+{% endblock %}
