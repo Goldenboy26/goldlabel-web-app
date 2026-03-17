@@ -151,7 +151,6 @@ async def sales_order_next(request: Request, id: int):
 
     return templates.TemplateResponse("sales_order.html", _ctx(request, sales_order=doc,next_picklist=next_picklist, prev_picklist=prev_picklist))
 
-
 @ui_sap_router.get("/orders/{id}/prev", name="order_prev")
 async def sales_order_prev(request: Request, id: int):
     doc = sap_client.get_adjacent_sales_order(id, direction="prev")
@@ -205,7 +204,7 @@ async def api_open_orders():
 @ui_sap_router.get("/api/picklists/release", name="picklist_release")
 async def api_picklists_release(request: Request):
     picklists_released = sap_client.get_picklists_release()
-    return picklists_released
+    return JSONResponse({"value": picklists_released, "error": ""})
 
 @ui_sap_router.post("/api/picklists")
 async def api_create_picklist(request: Request):

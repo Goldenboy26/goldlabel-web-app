@@ -312,11 +312,10 @@
 
 const PPM = (() => {
 
-  $('#screen-so').show()
-  $('#screen-pick').hide()
-  $('#screen-release').hide()
-  $('#screen-delivery').hide()
-
+<!--  $('#screen-so').show()-->
+<!--  $('#screen-pick').hide()-->
+<!--  $('#screen-release').hide()-->
+<!--  $('#screen-delivery').hide()-->
 
   const state = {
     selectedLines: [],
@@ -385,8 +384,6 @@ const PPM = (() => {
       }
     });
   }
-
-
 
   function renderSORows(rows) {
     if (!rows.length) {
@@ -496,86 +493,39 @@ const PPM = (() => {
 
   }
 
-
-
   function loadPicklistsRelease() {
-    $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
+    $('#pickBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
       <div class="spinner-border spinner-border-sm me-2"></div>Loading released picklists…
     </td></tr>`);
     $.ajax({
       url: '/api/picklists/release',
       success(res) {
         const rows = res.value || res || [];
-        renderSORows(rows);
-        $('#tab-badge-so').text(rows.length);
+        renderPickLines(rows);
+        $('#tab-badge-pick').text(rows.length);
       },
       error() {
-        $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-danger">
+        $('#pickBody').html(`<tr><td colspan="10" class="text-center py-5 text-danger">
           <i class="bi bi-exclamation-circle d-block mb-2" style="font-size:28px;opacity:.4;"></i>Failed to load. Check SAP connection.
         </td></tr>`);
       }
     });
   }
 
-<!--  Template -->
-  function renderPicklistsRows(rows) {
-    if (!rows.length) {
-      $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-muted">
-        <i class="bi bi-inbox d-block mb-2" style="font-size:28px;opacity:.2;"></i>No Released Picklists found.
-      </td></tr>`);
-      return;
-    }
+  function renderPickLines(rows) {
     let html = '';
-    rows.forEach(r => {
-      const lines = r.DocumentLines || [];
-      lines.forEach((ln, i) => {
-        if (ln.LineStatus !== 'bost_Open' && ln.LineStatus !== undefined) return;
-        const openQty = ln.OpenQuantity ?? ln.Quantity ?? 0;
-        if (openQty <= 0) return;
-        html += `<tr class="so-row"
-          data-so-entry="${r.DocEntry}"
-          data-so-num="${r.DocNum}"
-          data-card-code="${r.CardCode||''}"
-          data-card-name="${r.CardName||''}"
-          data-line-num="${ln.LineNum ?? ln.LineNumber ?? i}"
-          data-item-code="${ln.ItemCode||''}"
-          data-item-desc="${(ln.ItemDescription||'').replace(/"/g,'&quot;')}"
-          data-wh="${ln.WarehouseCode||''}"
-          data-open-qty="${openQty}"
-          data-ordered-qty="${ln.Quantity||0}">
-          <td class="text-center"><input type="checkbox" class="form-check-input so-check"></td>
-          <td><a href="/orders/${r.DocEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${r.DocNum}</a></td>
-          <td>
-            <div class="fw-semibold" style="font-size:13px;">${r.CardName||'—'}</div>
-            <small class="text-muted font-monospace">${r.CardCode||''}</small>
-          </td>
-          <td class="text-muted" style="font-size:12px;">${r.DocDueDate ? r.DocDueDate.slice(0,10) : '—'}</td>
-          <td><span class="badge bg-light text-dark border font-monospace">${ln.ItemCode||'—'}</span></td>
-          <td class="text-muted" style="font-size:12px;">${ln.ItemDescription||'—'}</td>
-          <td class="text-end">${ln.Quantity||0}</td>
-          <td class="text-end fw-bold text-primary">${openQty}</td>
-          <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode||'—'}</span></td>
-          <td><span class="badge bg-light text-secondary border">Open</span></td>
-        </tr>`;
+    rows.forEach((l, i) => {
+      l.PickListsLines.forEach((ln, i) => {
+        html += `<tr>
+          <td><a href="/orders/${ln.OrderEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.OrderEntry}</a></td>
+          <td><span class="badge bg-light text-dark border font-monospace">${ln.ItemCode}</span></td>
+          <td class="text-muted" style="font-size:12px;">${ln.Description}</td>
+          <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode}</span></td>
+          <td class="text-end">${ln.OpenQty}</td>
+          <td class="text-end"><input type="number" class="form-control form-control-sm ppm-qty-input pick-qty-input" data-idx="${i}" data-max="${ln.OpenQty}" value="${ln.pickQty}" min="0.0001" max="${ln.OpenQty}" step="0.0001"></td>
+          <td class="text-center"><button class="btn btn-sm btn-outline-danger py-0 px-2 btn-remove-pick" data-idx="${i}"><i class="bi bi-x"></i></button></td>
+        </tr>`
       });
-    });
-    $('#soBody').html(html || `<tr><td colspan="10" class="text-center py-4 text-muted">No open lines found.</td></tr>`);
-    bindSOEvents();
-  }
-
-
-  function renderPickLines() {
-    let html = '';
-    state.selectedLines.forEach((ln, i) => {
-      html += `<tr>
-        <td><a href="/orders/${ln.soEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.soNum}</a></td>
-        <td><span class="badge bg-light text-dark border font-monospace">${ln.itemCode}</span></td>
-        <td class="text-muted" style="font-size:12px;">${ln.desc}</td>
-        <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.wh}</span></td>
-        <td class="text-end">${ln.openQty}</td>
-        <td class="text-end"><input type="number" class="form-control form-control-sm ppm-qty-input pick-qty-input" data-idx="${i}" data-max="${ln.openQty}" value="${ln.pickQty}" min="0.0001" max="${ln.openQty}" step="0.0001"></td>
-        <td class="text-center"><button class="btn btn-sm btn-outline-danger py-0 px-2 btn-remove-pick" data-idx="${i}"><i class="bi bi-x"></i></button></td>
-      </tr>`;
     });
     $('#pickBody').html(html);
     $('#pickBody').off('input', '.pick-qty-input').on('input', '.pick-qty-input', function () {
@@ -764,6 +714,7 @@ const PPM = (() => {
     $('#btnPostDelivery').on('click', postDelivery);
     bindSearch();
     loadOpenOrders();
+    loadPicklistsRelease();
     setStepActive(1);
   }
 

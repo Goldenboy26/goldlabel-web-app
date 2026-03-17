@@ -828,23 +828,107 @@ class SAPClient:
         return data
 
 
-    def get_picklists_release(self):
+    # def get_picklists_release(self):
+    #     self.ensure_session()
+    #
+    #     try:
+    #         url = (
+    #             f"{self.base_url}/PickLists"
+    #             f"?$filter=Status eq 'ps_Released'"
+    #             f"&$orderby=Absoluteentry desc"
+    #         )
+    #
+    #         resp = self.session.get(url, verify=False, timeout=TIMEOUT)
+    #         if resp.status_code == 200:
+    #             return JSONResponse(resp.json())
+    #         return JSONResponse({"results": [], "error": f"SAP {resp.status_code}"}, status_code=resp.status_code)
+    #     except Exception as e:
+    #         return JSONResponse({"results": [], "error": str(e)}, status_code=500)
+
+    def get_picklists_release(self) -> Optional[Dict]:
         self.ensure_session()
 
-        try:
-            url = (
-                f"{self.base_url}/PickLists"
-                f"?$filter=Status eq 'ps_Released'"
-                f"&$orderby=Absoluteentry desc"
+        url = (
+            f"{self.base_url}/PickLists"
+            f"?$filter=Status eq 'ps_Released'"
+            f"&$orderby=Absoluteentry desc"
+        )
+
+        resp = self.session.get(
+            url,
+            verify=False,
+            timeout=TIMEOUT
+        )
+
+        if resp.status_code != 200:
+            return resp.json()
+
+        picklists = resp.json().get("value", [])
+
+        order_entries = set()
+
+        for p in picklists:
+            for ln in p.get("PickListsLines", []):
+                if ln.get("OrderEntry"):
+                    order_entries.add(ln["OrderEntry"])
+
+        orders = {}
+
+        for entry in order_entries:
+
+            so_resp = self.session.get(
+                f"{self.base_url}/Orders({entry})",
+                params={
+                    "$select": "DocNum,CardCode,CardName,SalesPersonCode,DocumentLines",
+                },
+                verify=False,
+                timeout=TIMEOUT
             )
 
-            resp = self.session.get(url, verify=False, timeout=TIMEOUT)
-            if resp.status_code == 200:
-                return JSONResponse(resp.json())
-            return JSONResponse({"results": [], "error": f"SAP {resp.status_code}"}, status_code=resp.status_code)
-        except Exception as e:
-            return JSONResponse({"results": [], "error": str(e)}, status_code=500)
+            if so_resp.status_code != 200:
+                continue
 
+            orders[entry] = so_resp.json()
+
+        for pick in picklists:
+
+            for line in pick.get("PickListsLines", []):
+
+                order_entry = line.get("OrderEntry")
+                row_id = line.get("OrderRowID")
+
+                so = orders.get(order_entry)
+
+                if not so:
+                    continue
+
+                # header info
+                line["DocNum"] = so.get("DocNum")
+                line["CardCode"] = so.get("CardCode")
+                line["CardName"] = so.get("CardName")
+                line["SalesEmployee"] = so.get("SalesPersonCode")
+
+                so_line = next(
+                    (
+                        l for l in so.get("DocumentLines", [])
+                        if int(l.get("OrderRowID", -1)) == int(row_id)
+                    ),
+                    None
+                )
+
+                if not so_line:
+                    continue
+
+                # line details
+                line["ItemCode"] = so_line.get("ItemCode")
+                line["Description"] = so_line.get("ItemDescription")
+                line["WarehouseCode"] = so_line.get("WarehouseCode")
+                line["UoMCode"] = so_line.get("UoMCode")
+                line["OpenQty"] = so_line.get("OpenQuantity")
+                line["PickQty"] = line.get("ReleasedQuantity")
+
+        # return { "pick": picklists, "ord": orders }
+        return picklists
 
     def get_adjacent_pick_list(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
         if not self.is_authenticated:
