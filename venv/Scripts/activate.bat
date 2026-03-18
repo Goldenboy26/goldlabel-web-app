@@ -8,7 +8,7 @@ if defined _OLD_CODEPAGE (
     "%SystemRoot%\System32\chcp.com" 65001 > nul
 )
 
-set "VIRTUAL_ENV=C:\Users\R3COM10\Downloads\Download 2026-03-16T00-06-42-139Z\goldlabel web app\venv"
+set "VIRTUAL_ENV=C:\Users\R3COM10\Downloads\Download 2026-03-18T00-52-48-721Z\goldlabel web app\venv"
 
 if not defined PROMPT set PROMPT=$P$G
 

@@ -1,6 +1,7 @@
 """
 SAP B1 Service Layer API Client
 """
+from pprint import pprint
 from typing import Optional, Dict, Any
 import threading
 import requests
@@ -11,6 +12,8 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.security import verify_token
+from app.models.picklists import Picklist
+from app.models.documentlines import DocumentLines
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 120
@@ -238,9 +241,7 @@ class SAPClient:
     # ══════════════════════════════════════════════════════
     def get_sales_orders(self, top: int = 1000) -> Optional[Dict]:
         """Sample"""
-        if not self.is_authenticated:
-            if not self.login():
-                return None
+        self.ensure_session()
 
         try:
             url = f"{self.base_url}/Orders?$filter=DocEntry eq 1"
@@ -260,10 +261,7 @@ class SAPClient:
             return None
 
     def get_all_sales_orders(self, top: int = 10000, skip: int = 0) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.ensure_session()
-            if not self.login():
-                return None
+        self.ensure_session()
 
         listsOfDeliveries = []
 
@@ -296,9 +294,7 @@ class SAPClient:
             return None
 
     def get_sales_order_by_id(self, id: int = 0, increment = False, decrement = False, last = False, first = False) -> Optional[Dict]:
-        if not self.is_authenticated:
-            if not self.login():
-                return None
+        self.ensure_session()
 
         try:
             if increment:
@@ -827,25 +823,7 @@ class SAPClient:
 
         return data
 
-
-    # def get_picklists_release(self):
-    #     self.ensure_session()
-    #
-    #     try:
-    #         url = (
-    #             f"{self.base_url}/PickLists"
-    #             f"?$filter=Status eq 'ps_Released'"
-    #             f"&$orderby=Absoluteentry desc"
-    #         )
-    #
-    #         resp = self.session.get(url, verify=False, timeout=TIMEOUT)
-    #         if resp.status_code == 200:
-    #             return JSONResponse(resp.json())
-    #         return JSONResponse({"results": [], "error": f"SAP {resp.status_code}"}, status_code=resp.status_code)
-    #     except Exception as e:
-    #         return JSONResponse({"results": [], "error": str(e)}, status_code=500)
-
-    def get_picklists_release(self) -> Optional[Dict]:
+    def get_picklists_release(self) -> Optional[Picklist]:
         self.ensure_session()
 
         url = (
@@ -911,14 +889,11 @@ class SAPClient:
                 so_line = next(
                     (
                         l for l in so.get("DocumentLines", [])
-                        if int(l.get("OrderRowID", -1)) == int(row_id)
+                        if int(l.get("LineNum")) == int(row_id)
                     ),
                     None
                 )
-
-                if not so_line:
-                    continue
-
+                pprint(so_line)
                 # line details
                 line["ItemCode"] = so_line.get("ItemCode")
                 line["Description"] = so_line.get("ItemDescription")
@@ -928,7 +903,8 @@ class SAPClient:
                 line["PickQty"] = line.get("ReleasedQuantity")
 
         # return { "pick": picklists, "ord": orders }
-        return picklists
+        return [Picklist(**p) for p in picklists]
+        # return picklists
 
     def get_adjacent_pick_list(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
         if not self.is_authenticated:

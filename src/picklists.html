@@ -81,7 +81,16 @@
 {% block script %}
 <script>
   document.addEventListener('DOMContentLoaded', function () {
-    $('#picklistsTable').DataTable({ order: [[0, 'desc']], pageLength: 25, responsive: true, columnDefs: [{ orderable: false, targets: 4 }] });
+    $('#picklistsTable')
+      .DataTable({
+        pageLength: 25,
+        responsive: true,
+        columnDefs: [
+          {
+            orderable: false,
+            targets: 4
+        }]
+      });
   });
 </script>
 {% endblock %}

@@ -3,9 +3,13 @@ SAP B1 UI Routes — Full Document Chain
 Sales Order → Pick List → Delivery → A/R Invoice → Credit Memo / Debit Memo
 """
 from fastapi import APIRouter, Request, Query
+from fastapi.encoders import jsonable_encoder
 from fastapi.templating import Jinja2Templates
 from fastapi.responses import JSONResponse, RedirectResponse, Response
+from urllib.parse import quote
 from datetime import date
+import re
+from urllib.parse import urlparse, parse_qs
 
 from app.utils.sap_client import sap_client
 from app.utils import date_format, currency_format
@@ -100,6 +104,49 @@ async def create_sales_order_detail_test(
     customers = sap_client.create_sales_order(payload=payload)
     return JSONResponse(content=customers)
 
+#testing
+@ui_sap_router.get("/orders/open/test", name="open_orders_test")
+async def open_orders_page(request: Request, skip: int = Query(0), top: int = Query(20)):
+    return templates.TemplateResponse("open_orders.html", _ctx(request, today=date.today().isoformat()))
+
+@ui_sap_router.get("/api/orders/open")
+async def api_open_orders(
+    request: Request,
+    skip: int = Query(0),
+    top:  int = Query(20),
+):
+    sap_client.ensure_session()
+
+    sap_url = (
+        f"{sap_client.base_url}/SQLQueries('ORDERS_NO_PICK')/List"
+        f"?$skip={skip}&$top={top}"   # actually forward the params to SAP
+    )
+
+    try:
+        resp = sap_client.session.get(sap_url, verify=False, timeout=30)
+    except Exception as e:
+        return JSONResponse({"error": str(e)}, status_code=500)
+
+    if resp.status_code != 200:
+        return JSONResponse(
+            {"error": f"SAP returned {resp.status_code}", "detail": resp.text},
+            status_code=resp.status_code,
+        )
+
+    raw     = resp.json()
+    records = raw.get("value", [])
+
+    # Use SAP's own nextLink if present, otherwise infer from page size
+    sap_next = raw.get("@odata.nextLink")
+    has_next = bool(sap_next) or (len(records) == top)
+
+    return {
+        "value":   records,
+        "hasNext": has_next,
+        "skip":    skip,
+        "top":     top,
+    }
+
 @ui_sap_router.get("/orders/create", name="create_order_detail")
 async def create_sales_order_detail(request: Request):
     customers = sap_client.get_business_partners()
@@ -108,17 +155,6 @@ async def create_sales_order_detail(request: Request):
 @ui_sap_router.get("/orders/update", name="update_order_detail")
 async def update_sales_order_detail(request: Request):
     return templates.TemplateResponse("update_sales_order.html", {"request": request})
-
-@ui_sap_router.get("/orders/open", name="order_detail_open")
-async def open_orders(request: Request):
-    data = sap_client.get_open_orders()
-    return templates.TemplateResponse("open_orders_to_be_release.html", _ctx(request, data=data))
-
-#test
-@ui_sap_router.get("/orders/{id}/test", name="orders_list_test")
-async def sales_orders_list(request: Request, id: int = 0):
-    data = sap_client.get_sales_order_by_id(id)
-    return JSONResponse(content=data)
 
 @ui_sap_router.get("/orders", name="orders_list")
 async def sales_orders_list(request: Request):
@@ -181,30 +217,91 @@ async def pick_and_pack(request: Request):
         "today":   date.today().isoformat(),
     })
 
-@ui_sap_router.get("/api/orders/open")
-async def api_open_orders():
-    if not sap_client.is_authenticated:
-        sap_client.ensure_session()
+
+def _get_sales_person_map() -> dict:
+    """
+    Returns {SalesEmployeeCode: {SalesEmployeeName, Email, ...}}
+    Cached on sap_client to avoid re-fetching on every page load.
+    """
+    if hasattr(sap_client, "_sp_cache") and sap_client._sp_cache:
+        return sap_client._sp_cache
+
+    resp = sap_client.session.get(
+        f"{sap_client.base_url}/SalesPersons",
+        params={"$select": "SalesEmployeeCode,SalesEmployeeName,Active,Email"},
+        verify=False,
+        timeout=30,
+    )
+    if resp.status_code != 200:
+        return {}
+
+    sp_map = {
+        s["SalesEmployeeCode"]: s
+        for s in resp.json().get("value", [])
+    }
+    sap_client._sp_cache = sp_map
+    return sp_map
+
+
+    # ── Rewrite nextLink to go through our API (keeps SAP session server-side)
+    next_raw = raw.get("@odata.nextLink")
+    next_url = None
+    if next_raw:
+        # SAP can return either a full URL or just the query continuation
+        token = next_raw if not next_raw.startswith("http") else next_raw
+        next_url = f"/api/orders/open?skiptoken={quote(token, safe='')}"
+
+    return JSONResponse({
+        "value": result,
+        "nextLink": next_url,  # null on last page
+        "count": len(result),
+    })
+
+@ui_sap_router.get("/api/orders/{doc_entry}/lines")
+async def api_order_lines(request: Request, doc_entry: int):
+    sap_client.ensure_session()
+
+    # Fetch only the open lines of this specific Sales Order
+    sap_url = (
+        f"{sap_client.base_url}/Orders({doc_entry})"
+        f"?$select=DocEntry,DocNum,CardCode,CardName,DocumentLines"
+    )
 
     try:
-        url = (
-            f"{sap_client.base_url}/Orders"
-            f"?$filter=DocumentStatus eq 'bost_Open'"
-            f"&$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocumentLines"
-            f"&$top=500"
-            f"&$orderby=DocEntry desc"
-        )
-        resp = sap_client.session.get(url, verify=False, timeout=30)
-        if resp.status_code == 200:
-            return JSONResponse(resp.json())
-        return JSONResponse({"value": [], "error": f"SAP {resp.status_code}"}, status_code=resp.status_code)
+        resp = sap_client.session.get(sap_url, verify=False, timeout=30)
     except Exception as e:
-        return JSONResponse({"value": [], "error": str(e)}, status_code=500)
+        return JSONResponse({"error": str(e)}, status_code=500)
 
+    if resp.status_code != 200:
+        return JSONResponse(
+            {"error": f"SAP returned {resp.status_code}", "detail": resp.text},
+            status_code=resp.status_code,
+        )
+
+    raw = resp.json()
+
+    # Filter to only open lines (LineStatus = 'O')
+    all_lines = raw.get("DocumentLines", [])
+    open_lines = [ln for ln in all_lines]
+
+    return {
+        "DocEntry": raw.get("DocEntry"),
+        "DocNum":   raw.get("DocNum"),
+        "CardCode": raw.get("CardCode"),
+        "CardName": raw.get("CardName"),
+        "DocumentLines": open_lines,
+    }
+
+
+@ui_sap_router.get("/picklists/release/test", name="picklists_released_test")
+async def picklists_release_test(request: Request):
+    return templates.TemplateResponse("picklists_release.html", _ctx(request))
+
+# Released PickLists
 @ui_sap_router.get("/api/picklists/release", name="picklist_release")
-async def api_picklists_release(request: Request):
+async def api_picklists_release():
     picklists_released = sap_client.get_picklists_release()
-    return JSONResponse({"value": picklists_released, "error": ""})
+    return JSONResponse({"value": jsonable_encoder(picklists_released) })
 
 @ui_sap_router.post("/api/picklists")
 async def api_create_picklist(request: Request):
@@ -213,6 +310,7 @@ async def api_create_picklist(request: Request):
 
     try:
         payload = await request.json()
+
 
         resp = sap_client.session.post(
             f"{sap_client.base_url}/PickLists",
@@ -239,8 +337,6 @@ async def api_create_picklist(request: Request):
 
         if not sap_client.is_authenticated:
             sap_client.login()
-
-
         return JSONResponse(created, status_code=201)
 
     except Exception as e:
