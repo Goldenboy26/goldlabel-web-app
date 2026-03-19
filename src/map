@@ -172,22 +172,11 @@
 
 
 
-=================== None Item ========================
+=================== Temporary ========================
 
 {% if d.DocumentLines and d.DocumentLines|length > 0 %}
     {{ i.TotalWeight }}
 {% endif %}
-
-
-=================== GET Query VIA POST {{base_url}}/SQLQueries('ORDERS_NO_PICK')/List ========================
-
-#
-# params = {
-#   "SqlCode": "ORDERS_NO_PICK",
-#   "SqlName": "Open Sales Orders without Pick List",
-#   "SqlText": "SELECT T0.DocEntry, T0.DocNum, T0.CardCode, T0.CardName, T0.DocDate, T0.DocTotal FROM ORDR T0 WHERE T0.CANCELED = 'N' AND T0.DocStatus = 'O'  AND NOT EXISTS (    SELECT 1 FROM PKL1 T1 WHERE T1.OrderEntry = T0.DocEntry)"
-# }
-
 
 ====================== MarketDetails ===========================
   <th>Market Name</th>

@@ -68,9 +68,10 @@
                 <th>SO #</th>
                 <th>Customer</th>
                 <th>Due Date</th>
-                <th>Item</th>
+                <th>Item Code</th>
+                <th>Description</th>
                 <th class="text-end">Ordered</th>
-                <th class="text-end">Release Qty</th>
+                <th class="text-end">Open Qty</th>
                 <th>Warehouse</th>
                 <th>Status</th>
               </tr>
@@ -416,10 +417,8 @@ const PPM = (() => {
             <small class="text-muted font-monospace">${r.CardCode||''}</small>
           </td>
           <td class="text-muted" style="font-size:12px;">${r.DocDueDate ? r.DocDueDate.slice(0,10) : '—'}</td>
-          <td>
-            <div class="fw-semibold" style="font-size:13px;">${ln.ItemDescription||'—'}</div>
-            <small class="text-muted font-monospace">${ln.ItemCode||'—'}</small>
-          </td>
+          <td><span class="badge bg-light text-dark border font-monospace">${ln.ItemCode||'—'}</span></td>
+          <td class="text-muted" style="font-size:12px;">${ln.ItemDescription||'—'}</td>
           <td class="text-end">${ln.Quantity||0}</td>
           <td class="text-end fw-bold text-primary">${openQty}</td>
           <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode||'—'}</span></td>
@@ -515,25 +514,18 @@ const PPM = (() => {
 
   function renderPickLines(rows) {
     let html = '';
-    console.log(rows)
     rows.forEach((l, i) => {
-        l.PickListsLines.forEach((ln, i) => {
-          html += `<tr>
-            <td><a href="/orders/${ln.OrderEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.OrderEntry}</a></td>
-            <td>
-              <div class="fw-semibold" style="font-size:13px;">${ln.CardCode}</div>
-              <small class="text-muted font-monospace">${ln.CardName || ''}</small>
-            </td>
-            <td>
-              <div class="fw-semibold" style="font-size:13px;">${ln.Description}</div>
-              <small class="text-muted font-monospace">${ln.ItemCode || ''}</small>
-            </td>
-            <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode}</span></td>
-            <td class="text-end">${ln.ReleasedQuantity}</td>
-            <td class="text-end"><input type="number" class="form-control form-control-sm ppm-qty-input pick-qty-input" data-idx="${i}" data-max="${ln.ReleasedQuantity}" value="${ln.ReleasedQuantity}" min="0.0001" max="${ln.ReleasedQuantity}" step="0.0001"></td>
-            <td class="text-center"><button class="btn btn-sm btn-outline-danger py-0 px-2 btn-remove-pick" data-idx="${i}"><i class="bi bi-x"></i></button></td>
-          </tr>`
-        });
+      l.PickListsLines.forEach((ln, i) => {
+        html += `<tr>
+          <td><a href="/orders/${ln.OrderEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.OrderEntry}</a></td>
+          <td><span class="badge bg-light text-dark border font-monospace">${ln.ItemCode}</span></td>
+          <td class="text-muted" style="font-size:12px;">${ln.Description}</td>
+          <td><span class="badge bg-info-subtle text-info border border-info-subtle">${ln.WarehouseCode}</span></td>
+          <td class="text-end">${ln.OpenQty}</td>
+          <td class="text-end"><input type="number" class="form-control form-control-sm ppm-qty-input pick-qty-input" data-idx="${i}" data-max="${ln.OpenQty}" value="${ln.pickQty}" min="0.0001" max="${ln.OpenQty}" step="0.0001"></td>
+          <td class="text-center"><button class="btn btn-sm btn-outline-danger py-0 px-2 btn-remove-pick" data-idx="${i}"><i class="bi bi-x"></i></button></td>
+        </tr>`
+      });
     });
     $('#pickBody').html(html);
     $('#pickBody').off('input', '.pick-qty-input').on('input', '.pick-qty-input', function () {
@@ -562,14 +554,11 @@ const PPM = (() => {
   }
 
   function confirmPickList() {
-<!--    if (!state.selectedLines.length) { toast('No lines to pick.', 'danger'); return; }-->
+    if (!state.selectedLines.length) { toast('No lines to pick.', 'danger'); return; }
     const uniqueCards = [...new Set(state.selectedLines.map(l => l.cardCode))];
     if (uniqueCards.length > 1) { toast(`Pick list must be ONE customer only. Found: ${uniqueCards.join(', ')}`, 'danger'); return; }
-
     const pickDate = $('#pickDate').val() || new Date().toISOString().split('T')[0];
-
     const lines = state.selectedLines.map(ln => ({ OrderEntry: ln.soEntry, OrderRowID: ln.lineNum, ReleasedQuantity: ln.pickQty, BaseObjectType: 17 }));
-
     const payload = { PickDate: pickDate, PickListsLines: lines };
     $('#btnConfirmPickList').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-2"></span>Creating…');
     $.ajax({

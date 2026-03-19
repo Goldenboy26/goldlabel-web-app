@@ -1,5 +1,3 @@
-from os import getenv
-
 from fastapi import FastAPI, Request, HTTPException
 # from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import RedirectResponse, JSONResponse
@@ -32,9 +30,6 @@ app = FastAPI(
     debug=settings.DEBUG
 )
 
-import urllib3
-urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-
 # CORS middleware
 # app.add_middleware(
 #     CORSMiddleware,
@@ -45,15 +40,6 @@ urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 # )
 
 # Include routers
-
-@app.middleware("http")
-async def what_database_your_in(request: Request, call_next):
-    db_name = getenv("SAP_COMPANYDB")
-    response = await call_next(request)
-    response.headers["X-Database"] = str(db_name)
-
-    return response
-
 app.include_router(auth.auth_router, tags=["Authentication"])
 app.include_router(ui.ui_router, tags=["UI"])
 app.include_router(converter.converter_router, tags=["Converter"])

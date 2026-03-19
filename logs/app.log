@@ -1,0 +1,96 @@
+2026-03-16 09:20:50,908 - app.utils.sap_client - WARNING - Create sales order failed: 401 {
+   "error" : {
+      "code" : "301",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid session or session already timeout."
+   }
+}
+
+2026-03-16 09:21:19,425 - app.utils.sap_client - WARNING - Create sales order failed: 401 {
+   "error" : {
+      "code" : "301",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid session or session already timeout."
+   }
+}
+
+2026-03-16 09:21:21,412 - app.utils.sap_client - WARNING - Create sales order failed: 401 {
+   "error" : {
+      "code" : "301",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid session or session already timeout."
+   }
+}
+
+2026-03-16 09:21:26,181 - app.utils.sap_client - WARNING - Create sales order failed: 401 {
+   "error" : {
+      "code" : "301",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid session or session already timeout."
+   }
+}
+
+2026-03-16 09:21:27,349 - app.utils.sap_client - WARNING - Create sales order failed: 401 {
+   "error" : {
+      "code" : "301",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid session or session already timeout."
+   }
+}
+
+2026-03-16 09:21:36,391 - app.utils.sap_client - WARNING - Create sales order failed: 401 {
+   "error" : {
+      "code" : "301",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid session or session already timeout."
+   }
+}
+
+2026-03-16 09:22:47,557 - app.utils.sap_client - ERROR - Unexpected error getting delivery orders: 'NoneType' object has no attribute 'get'
+Traceback (most recent call last):
+  File "C:\Users\R3COM10\Downloads\Download 2026-03-16T00-06-42-139Z\goldlabel web app\app\utils\sap_client.py", line 1243, in get_business_partners
+    salespersons = self.get_sales_persons().get('value', {})
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'get'
+2026-03-16 09:23:28,967 - app.utils.sap_client - ERROR - Unexpected error getting delivery orders: 'NoneType' object has no attribute 'get'
+Traceback (most recent call last):
+  File "C:\Users\R3COM10\Downloads\Download 2026-03-16T00-06-42-139Z\goldlabel web app\app\utils\sap_client.py", line 1243, in get_business_partners
+    salespersons = self.get_sales_persons().get('value', {})
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'get'
+2026-03-16 17:04:32,414 - app.utils.sap_client - ERROR - Unexpected error getting delivery orders: 'NoneType' object has no attribute 'get'
+Traceback (most recent call last):
+  File "C:\Users\R3COM10\Downloads\Download 2026-03-16T00-06-42-139Z\goldlabel web app\app\utils\sap_client.py", line 1244, in get_business_partners
+    salespersons = self.get_sales_persons().get('value', {})
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AttributeError: 'NoneType' object has no attribute 'get'
