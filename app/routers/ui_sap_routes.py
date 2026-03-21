@@ -10,11 +10,15 @@ from datetime import date
 from app.utils.sap_client import sap_client
 from app.utils import date_format, currency_format
 
+
 ui_sap_router = APIRouter()
 templates = Jinja2Templates(directory="src")
 
 templates.env.filters["date_format"] = date_format.format_date
 templates.env.filters["currency"] = currency_format.currency_format
+import logging
+
+logger = logging.getLogger(__name__)
 
 def _ctx(request: Request, **kwargs) -> dict:
     return {"request": request, **kwargs}
@@ -168,8 +172,6 @@ async def sales_order_detail(request: Request, id: int):
     prev_picklist = sap_client.get_adjacent_pick_list(id, "prev")
     return templates.TemplateResponse("sales_order.html", _ctx(request, sales_order=doc, next_picklist=next_picklist, prev_picklist=prev_picklist))
 
-
-
 # ══════════════════════════════════════════════════════
 # PICK LISTS
 # ══════════════════════════════════════════════════════
@@ -270,8 +272,6 @@ async def api_update_picklist(pick_id: int, request: Request):
         return JSONResponse({"error": {"message": {"value": str(e)}}}, status_code=500)
 
 
-
-
 @ui_sap_router.post("/api/deliveries")
 async def api_create_delivery(request: Request):
 
@@ -364,19 +364,19 @@ async def picklist_detail(request: Request, id: int):
 # ══════════════════════════════════════════════════════
 # DELIVERIES
 # ══════════════════════════════════════════════════════
-
-
-#test
-@ui_sap_router.get("/deliveries/test", name="deliveries_list_test")
-async def deliveries_list_test(request: Request):
-    data = sap_client.get_deliveries()
-    return JSONResponse(content={"data": data})
-
-#test
-@ui_sap_router.get("/deliveries/search/test", name="deliveries_list_test_search")
-async def deliveries_list_search_test(request: Request, search: str = 'cust'):
-    data = sap_client.get_all_deliveries_by_market(search=search)
-    return JSONResponse(content={"data": data})
+#
+#
+# #test
+# @ui_sap_router.get("/deliveries/test", name="deliveries_list_test")
+# async def deliveries_list_test(request: Request):
+#     data = sap_client.get_deliveries()
+#     return JSONResponse(content={"data": data})
+#
+# #test
+# @ui_sap_router.get("/deliveries/search/test", name="deliveries_list_test_search")
+# async def deliveries_list_search_test(request: Request, search: str = 'cust'):
+#     data = sap_client.get_all_deliveries_by_market(search=search)
+#     return JSONResponse(content={"data": data})
 
 @ui_sap_router.get("/deliveries/market/search", name="deliveries_list_market_search")
 async def deliveries_list_market(request: Request, search: str = ''):
@@ -421,16 +421,16 @@ async def delivery_prev(request: Request, id: int):
     return templates.TemplateResponse("delivery.html", _ctx(request, delivery=doc))
 
 
-@ui_sap_router.get("/deliveries/{id}/test", name="delivery_detail_test")
-async def delivery_detail_test(request: Request, id: int):
-    doc = sap_client.get_delivery_by_id(id)
-    return JSONResponse(content=doc)
-
 @ui_sap_router.get("/deliveries/{id}", name="delivery_detail")
 async def delivery_detail(request: Request, id: int):
     doc = sap_client.get_delivery_by_id(id)
-    # return JSONResponse(content=doc)
-    return templates.TemplateResponse("delivery.html", _ctx(request, delivery=doc))
+    logger.debug(doc)
+    # return templates.TemplateResponse("delivery.html", _ctx(request, delivery=doc))
+
+# @ui_sap_router.get("/deliveries/{id}/test", name="delivery_detail_test")
+# async def delivery_detail_test(request: Request, id: int):
+#     doc = sap_client.get_delivery_by_id(id)
+#     return JSONResponse(content=doc)
 
 
 # ══════════════════════════════════════════════════════

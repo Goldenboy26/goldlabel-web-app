@@ -18,6 +18,9 @@ setup_logging()
 from app.core.config import settings as _settings
 import logging
 logger = logging.getLogger(__name__)
+import urllib3
+
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 
 show_docs = settings.API_DOCS
 app = FastAPI(
@@ -96,3 +99,5 @@ app.mount("/static", StaticFiles(directory="src"), name="static")
 #     except:
 #         pass
 #     return RedirectResponse(url="/login", status_code=status.HTTP_302_FOUND)
+
+

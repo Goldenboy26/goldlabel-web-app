@@ -420,8 +420,7 @@ class SAPClient:
     # ══════════════════════════════════════════════════════
 
     def get_open_orders(self):
-        if not self.is_authenticated:
-            self.login()
+        self.ensure_session()
 
         try:
             url = f"https://sap-server:50000/b1s/v2/Orders?$filter=DocumentStatus eq 'bost_Open'&$orderby=DocEntry desc"
@@ -595,9 +594,7 @@ class SAPClient:
             return None
 
     def get_delivery_by_id(self, id: int = 0, increment = False, decrement = False) -> Optional[Dict]:
-        if not self.is_authenticated:
-            if not self.login():
-                return None
+        self.ensure_session()
 
         try:
             if increment:
