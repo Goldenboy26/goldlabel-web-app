@@ -11,6 +11,7 @@ from fastapi.responses import JSONResponse
 
 from app.core.config import settings
 from app.core.security import verify_token
+from app.utils.get_data_to_list import get_data_to_list
 
 logger = logging.getLogger(__name__)
 TIMEOUT = 120
@@ -52,14 +53,7 @@ class SAPClient:
             self.session.verify = False
             self.session.headers.update({"Content-Type": "application/json"})
 
-    def ensure_session(self) -> bool:
-        if self.session is None:
-            self._setup_session()
 
-        if not self.is_authenticated:
-            return self.login()
-
-        return True
 
     def login(self) -> bool:
         with self._lock:
@@ -113,6 +107,15 @@ class SAPClient:
         self.is_authenticated = False
         return False
 
+    def ensure_session(self) -> bool:
+        if self.session is None:
+            self._setup_session()
+
+        if not self.is_authenticated:
+            return self.login()
+
+        return True
+
     def logout(self) -> bool:
         try:
             if self.session and self.is_authenticated:
@@ -128,37 +131,35 @@ class SAPClient:
             logger.exception("Unexpected error during SAP logout: %s", e)
             return False
 
-    def execute_sql_view(self, view_name: str, params: Optional[Dict] = None) -> Optional[Dict]:
-        """Execute a SQL View and return results."""
-        if not self.is_authenticated:
-            if not self.login():
-                return None
-
-        try:
-            exec_url = f"{self.base_url}/SQLViews('{view_name}')/Expose"
-            response = self.session.post(exec_url, verify=self.verify_ssl, timeout=TIMEOUT)
-
-            if response.status_code == 204:
-                # Get data from the exposed view
-                data_url = f"{self.base_url}/view.svc/{view_name}"
-                data_response = self.session.get(data_url, verify=self.verify_ssl, timeout=TIMEOUT)
-
-                if data_response.status_code == 200:
-                    return data_response.json()
-
-            logger.debug("SQL view expose/get failed for %s: %s", view_name, getattr(response, 'status_code', 'no-response'))
-            return None
-        except requests.RequestException as e:
-            logger.exception("SAP SQL view request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error in execute_sql_view: %s", e)
-            return None
+    # def execute_sql_view(self, view_name: str, params: Optional[Dict] = None) -> Optional[Dict]:
+    #     """Execute a SQL View and return results."""
+    #     if not self.is_authenticated:
+    #         if not self.login():
+    #             return None
+    #
+    #     try:
+    #         exec_url = f"{self.base_url}/SQLViews('{view_name}')/Expose"
+    #         response = self.session.post(exec_url, verify=self.verify_ssl, timeout=TIMEOUT)
+    #
+    #         if response.status_code == 204:
+    #             # Get data from the exposed view
+    #             data_url = f"{self.base_url}/view.svc/{view_name}"
+    #             data_response = self.session.get(data_url, verify=self.verify_ssl, timeout=TIMEOUT)
+    #
+    #             if data_response.status_code == 200:
+    #                 return data_response.json()
+    #
+    #         logger.debug("SQL view expose/get failed for %s: %s", view_name, getattr(response, 'status_code', 'no-response'))
+    #         return None
+    #     except requests.RequestException as e:
+    #         logger.exception("SAP SQL view request failed: %s", e)
+    #         return None
+    #     except Exception as e:
+    #         logger.exception("Unexpected error in execute_sql_view: %s", e)
+    #         return None
 
     def get_orders(self, top: int = 10, skip: int = 0) -> Optional[Dict]:
-        # if not self.is_authenticated:
-        #     if not self.login():
-        #         return None
+        self.ensure_session()
 
         try:
             self.login()
@@ -176,40 +177,32 @@ class SAPClient:
             logger.exception("Unexpected error getting orders: %s", e)
             return None
 
-    # def get_business_partners(self, top: int = 10, skip: int = 0) -> Optional[Dict]:
-    #     if not self.is_authenticated:
-    #         if not self.login():
-    #             return None
-    #
-    #     try:
-    #         bp_url = f"{self.base_url}/BusinessPartners?$top={top}&$skip={skip}"
-    #         response = self.session.get(bp_url, verify=False, timeout=TIMEOUT)
-    #
-    #         if response.status_code == 200:
-    #             return response.json()
-    #         logger.debug("Get business partners failed: status=%s", response.status_code)
-    #         return None
-    #     except requests.RequestException as e:
-    #         logger.exception("Get business partners request failed: %s", e)
-    #         return None
-    #     except Exception as e:
-    #         logger.exception("Unexpected error getting business partners: %s", e)
-    #         return None
 
-    def get_items(self, top: int = 10, skip: int = 0) -> Optional[Dict]:
-        # if not self.is_authenticated:
-        #     if not self.login():
-        #         return None
+    def get_items(self, top: int = 10_000) -> Optional[Dict]:
+        self.ensure_session()
 
         try:
-            self.login()
-            items_url = f"{self.base_url}/Items"
-            response = self.session.get(items_url, verify=False, timeout=TIMEOUT)
+            listOfItems = []
 
-            if response.status_code == 200:
-                return response.json()
-            logger.debug("Get items failed: status=%s", response.status_code)
-            return None
+            url = f"{self.base_url}/Items"
+
+            while url:
+                response = self.session.get(url, verify=False, timeout=TIMEOUT)
+
+                if response.status_code != 200:
+                    logger.debug("Get PickLists failed: status=%s", response.status_code)
+                    break
+
+                data = response.json()
+
+                listOfItems.extend(data.get("value", []))
+
+                url = data.get("@odata.nextLink")
+
+                if url and not url.startswith("http"):
+                    url = f"{self.base_url}/{url}"
+
+            return listOfItems
         except requests.RequestException as e:
             logger.exception("Get items request failed: %s", e)
             return None
@@ -746,8 +739,7 @@ class SAPClient:
     # PickLists
     # ══════════════════════════════════════════════════════
     def get_all_pick_lists(self, top: int = 100) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
+        self.ensure_session()
 
         listsOfPickLists = []
 
@@ -1337,8 +1329,7 @@ class SAPClient:
     # Business Partners & Items (reference data)
     # ──────────────────────────────────────────────
     def get_business_partners(self, top: int = 2000, skip: int = 0, search: str = "") -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
+        self.ensure_session()
 
         business_partners = []
         try:
@@ -1439,18 +1430,18 @@ class SAPClient:
 
         return {"SalesEmployeeCode": 0, "SalesEmployeeName": "No Sales Employee"}
 
-    def get_items(self, top: int = 50, skip: int = 0, search: str = "") -> Optional[Dict]:
-        params = {
-            "$top": top,
-            "$skip": skip,
-            "$select": "ItemCode,ItemName,SalesUnit,SalesPricingUnit,QuantityOnStock,ItemsGroupCode"
-        }
-        if search:
-            params["$filter"] = f"contains(ItemName, '{search}') or contains(ItemCode, '{search}')"
-        resp = self._get("Items", params=params)
-        if resp and resp.status_code == 200:
-            return resp.json()
-        return None
+    # def get_items(self, top: int = 50, skip: int = 0, search: str = "") -> Optional[Dict]:
+    #     params = {
+    #         "$top": top,
+    #         "$skip": skip,
+    #         "$select": "ItemCode,ItemName,SalesUnit,SalesPricingUnit,QuantityOnStock,ItemsGroupCode"
+    #     }
+    #     if search:
+    #         params["$filter"] = f"contains(ItemName, '{search}') or contains(ItemCode, '{search}')"
+    #     resp = self._get("Items", params=params)
+    #     if resp and resp.status_code == 200:
+    #         return resp.json()
+    #     return None
 
     def get_item_by_code(self, item_code: str) -> Optional[Dict]:
         resp = self._get(f"Items('{item_code}')")

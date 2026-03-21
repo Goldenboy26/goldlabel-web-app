@@ -63,7 +63,6 @@ async def get_sp_detail(request: Request, id: int = 2):
 async def create_sales_order_detail_test(
         request: Request
     ):
-
     payload = {
         "Series": 8,
         "CardCode": 'C19-00079',
@@ -107,7 +106,8 @@ async def create_sales_order_detail_test(
 @ui_sap_router.get("/orders/create", name="create_order_detail")
 async def create_sales_order_detail(request: Request):
     customers = sap_client.get_business_partners()
-    return templates.TemplateResponse("create_sales_order.html", _ctx(request, customers=customers))
+    items = sap_client.get_items()
+    return templates.TemplateResponse("create_sales_order.html", _ctx(request, customers=customers, items=items))
 
 @ui_sap_router.get("/orders/update", name="update_order_detail")
 async def update_sales_order_detail(request: Request):
@@ -359,24 +359,9 @@ async def picklist_detail(request: Request, id: int):
     doc = sap_client.get_pick_list_by_id(id)
     return templates.TemplateResponse("picklist.html", _ctx(request, picklist=doc))
 
-
-
 # ══════════════════════════════════════════════════════
 # DELIVERIES
 # ══════════════════════════════════════════════════════
-#
-#
-# #test
-# @ui_sap_router.get("/deliveries/test", name="deliveries_list_test")
-# async def deliveries_list_test(request: Request):
-#     data = sap_client.get_deliveries()
-#     return JSONResponse(content={"data": data})
-#
-# #test
-# @ui_sap_router.get("/deliveries/search/test", name="deliveries_list_test_search")
-# async def deliveries_list_search_test(request: Request, search: str = 'cust'):
-#     data = sap_client.get_all_deliveries_by_market(search=search)
-#     return JSONResponse(content={"data": data})
 
 @ui_sap_router.get("/deliveries/market/search", name="deliveries_list_market_search")
 async def deliveries_list_market(request: Request, search: str = ''):
@@ -424,14 +409,7 @@ async def delivery_prev(request: Request, id: int):
 @ui_sap_router.get("/deliveries/{id}", name="delivery_detail")
 async def delivery_detail(request: Request, id: int):
     doc = sap_client.get_delivery_by_id(id)
-    logger.debug(doc)
     # return templates.TemplateResponse("delivery.html", _ctx(request, delivery=doc))
-
-# @ui_sap_router.get("/deliveries/{id}/test", name="delivery_detail_test")
-# async def delivery_detail_test(request: Request, id: int):
-#     doc = sap_client.get_delivery_by_id(id)
-#     return JSONResponse(content=doc)
-
 
 # ══════════════════════════════════════════════════════
 # A/R INVOICES

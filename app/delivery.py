@@ -1,4 +1,4 @@
-
+from sap_client import SAPClient
 
 class Delivery:
     def __init__(self):
@@ -12,7 +12,7 @@ class Delivery:
 
         try:
             url = f"{self.base_url}/DeliveryNotes?$top={top}&$skip={skip}"
-            response = self.session.get(url, verify=False, timeout=TIMEOUT)
+            response = selfclient.session.get(url, verify=False, timeout=TIMEOUT)
 
             if response.status_code == 200:
                 return response.json()
