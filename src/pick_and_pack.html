@@ -471,11 +471,20 @@ const PPM = (() => {
       url: '/api/orders/open',
       data: { page: page, page_size: state.pageSize },
       success(res) {
-        console.log(res);
+        console.log('[PPM] /api/orders/open response:', res);
         const orders    = res.orders || res.value || [];
         state.allSORows = orders;
         state.totalLines = res.total_lines ?? 0;
         state.hasMore    = res.has_more    ?? false;
+
+        // Debug: warn if orders came back but all have empty DocumentLines
+        if (orders.length > 0) {
+          const hasLines = orders.some(o => (o.DocumentLines || []).length > 0);
+          if (!hasLines) {
+            console.warn('[PPM] Orders returned but all DocumentLines are empty — SAP may need $expand=DocumentLines');
+            toast('Orders loaded but no line items found. Check SAP $expand setting.', 'warning');
+          }
+        }
 
         // Tab badge = total lines across all pages
         $('#tab-badge-so').text(state.totalLines);
@@ -483,10 +492,12 @@ const PPM = (() => {
         applySOFilter();
         renderPagination();
       },
-      error() {
+      error(xhr) {
+        console.error('[PPM] /api/orders/open error:', xhr.status, xhr.responseText);
+        const msg = xhr.responseJSON?.error || 'Failed to load. Check SAP connection.';
         $('#soBody').html(`<tr><td colspan="10" class="text-center py-5 text-danger">
           <i class="bi bi-exclamation-circle d-block mb-2" style="font-size:28px;opacity:.4;"></i>
-          Failed to load. Check SAP connection.
+          ${msg}
         </td></tr>`);
       },
     });

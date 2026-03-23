@@ -303,7 +303,7 @@ class SAPClient:
     ─────────────────────────────────────
     _fetch_all() is called with:
 
-        select="DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocumentLines"
+        # DocumentLines excluded from $select — use $expand instead (see FIX below)
 
     SAP B1 Service Layer treats DocumentLines as a *navigation property*,
     not a plain scalar field. When you list it in $select, SAP silently
@@ -337,6 +337,7 @@ class SAPClient:
             extra_params={
                 "$filter": "DocumentStatus eq 'bost_Open'",
                 "$orderby": "DocEntry desc",
+                "$expand": "DocumentLines",
             },
             top=2000,
         )
@@ -654,7 +655,8 @@ class SAPClient:
         for entry in order_entries:
             so_resp = self._get(
                 f"Orders({entry})",
-                params={"$select": "DocNum,DocEntry,CardCode,CardName,SalesPersonCode,DocumentLines"}
+                params={"$expand": "DocumentLines",
+                        "$select": "DocNum,DocEntry,CardCode,CardName,SalesPersonCode"}
             )
             if so_resp and so_resp.status_code == 200:
                 orders[int(entry)] = so_resp.json()
@@ -749,7 +751,8 @@ class SAPClient:
                 continue
             so_resp = self._get(
                 f"Orders({entry})",
-                params={"$select": "DocNum,CardCode,CardName,DocumentLines"}
+                params={"$expand": "DocumentLines",
+                        "$select": "DocNum,CardCode,CardName"}
             )
             if so_resp and so_resp.status_code == 200:
                 so = so_resp.json()
