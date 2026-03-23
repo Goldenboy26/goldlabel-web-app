@@ -36,13 +36,14 @@
 .info-row .form-control,
 .info-row .input-group { font-size:13px; }
 
-/* ── Fix invisible native date picker calendar icon ── */
+/* ── Date input calendar icon fix ───────────────────────────────── */
+input[type="date"] {
+  color-scheme: light;
+}
 input[type="date"]::-webkit-calendar-picker-indicator {
-    opacity: 1;
-    cursor: pointer;
-    filter: invert(0.4);
-    width: 16px;
-    height: 16px;
+  opacity: 1;
+  cursor: pointer;
+  filter: invert(40%) sepia(10%) saturate(500%) hue-rotate(190deg);
 }
 </style>
 {% endblock %}
@@ -142,7 +143,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
                 <i class="bi bi-arrow-repeat"></i>
               </button>
             </label>
-            <input id="fNumAtCard" name="NumAtCard" type="text" disabled
+            <input id="fNumAtCard" name="NumAtCard" type="text"
                    class="form-control form-control-sm font-monospace"
                    placeholder="Auto-generated"
                    title="Customer reference / PO number (NumAtCard). Auto-generated — you can edit it.">
@@ -618,7 +619,7 @@ function _plOptions(sel) {
    CUSTOMER MODAL
 ═══════════════════════════════════════════════════════════════════ */
 const CustomerModal = (() => {
-  let _dt, _bs, _ready = false;
+  let _dt, _bs, _ready = false, _loaded = false;
 
   function _lazyInit() {
     if (_ready) return;
@@ -664,7 +665,7 @@ const CustomerModal = (() => {
     $('#fTin').val(U.str(c.LicTradNum));
     $('#fPhone').val(U.str(c.Phone1));
     $('#fBalance').val(U.str(c.Balance));
-    if (c.SlpCode) { $('#fSlpCode').val(c.SlpCode); $('#fSalesPerson').val(U.str(c.SlpName)); }
+    $('#fSlpCode').val(c.SlpCode || ''); $('#fSalesPerson').val(c.SlpCode ? U.str(c.SlpName) : '');
     $('#custBadge').fadeIn(200);
     $('#fCode').addClass('border-success');
     setTimeout(() => $('#fCode').removeClass('border-success'), 1600);
@@ -679,7 +680,35 @@ const CustomerModal = (() => {
 
   return {
     init() { _bs = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCust')); },
-    open() { _lazyInit(); _bs.show(); },
+    open() {
+      _lazyInit();
+      if (!_loaded) {
+        _loaded = true;
+        $.get('/api/customers', res => {
+          _dt.clear();
+          (res.value || []).forEach(c => {
+            _dt.row.add($(`<tr
+              data-code="${U.esc(c.CardCode)}"
+              data-name="${U.esc(c.CardName)}"
+              data-addr="${U.esc(c.Address)}"
+              data-tin="${U.esc(c.LicTradNum)}"
+              data-phone="${U.esc(c.Phone1)}"
+              data-balance="${U.esc(c.Balance)}"
+              data-slp-code="${U.esc(c.SalesPersonCode || '')}"
+              data-slp-name="${U.esc(c.SalesPersonName || '')}">
+              <td><span class="cp cp-b">${U.esc(c.CardCode)}</span></td>
+              <td class="fw-medium">${U.esc(c.CardName)}</td>
+              <td class="text-muted">${U.esc(c.Address)}</td>
+              <td class="font-monospace" style="font-size:11px;">${U.esc(c.LicTradNum)}</td>
+              <td class="text-muted">${U.esc(c.Phone1)}</td>
+              <td class="text-end pe-3">${U.cur(c.Balance)}</td>
+            </tr>`)[0]);
+          });
+          _dt.draw(); _info();
+        }).fail(() => toast('Failed to load customers.', 'danger'));
+      }
+      _bs.show();
+    },
   };
 })();
 
@@ -687,7 +716,7 @@ const CustomerModal = (() => {
    ITEM MODAL
 ═══════════════════════════════════════════════════════════════════ */
 const ItemModal = (() => {
-  let _dt, _bs, _ready = false, _tk = null;
+  let _dt, _bs, _ready = false, _tk = null, _loaded = false;
 
   function _lazyInit() {
     if (_ready) return;
@@ -745,7 +774,27 @@ const ItemModal = (() => {
 
   return {
     init() { _bs = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalItem')); },
-    open(targetKey = null) { _tk = targetKey; _lazyInit(); _bs.show(); },
+    open(targetKey = null) {
+      _tk = targetKey;
+      _lazyInit();
+      if (!_loaded) {
+        _loaded = true;
+        $.get('/api/items', res => {
+          _dt.clear();
+          (res.value || []).forEach(i => {
+            const s = Math.floor(i.QuantityOnStock || 0);
+            _dt.row.add($(`<tr
+              data-code="${U.esc(i.ItemCode)}"
+              data-name="${U.esc(i.ItemName)}">
+              <td><span class="cp cp-g">${U.esc(i.ItemCode)}</span></td>
+              <td class="fw-medium">${U.esc(i.ItemName)}</td>
+            </tr>`)[0]);
+          });
+          _dt.draw(); _info();
+        }).fail(() => toast('Failed to load items.', 'danger'));
+      }
+      _bs.show();
+    },
   };
 })();
 

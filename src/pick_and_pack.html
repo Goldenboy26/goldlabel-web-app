@@ -22,6 +22,13 @@
   /* Pagination */
   #soPagination .page-link { font-size: 12px; padding: 4px 10px; }
   #soPaginationInfo        { font-size: 12px; color: #6c757d; }
+
+  /* ── Date input calendar icon fix ───────────────────────── */
+  input[type="date"] { color-scheme: light; }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 1; cursor: pointer;
+    filter: invert(40%) sepia(10%) saturate(500%) hue-rotate(190deg);
+  }
 </style>
 {% endblock %}
 
@@ -194,6 +201,9 @@
                 <th style="width:40px;" class="text-center">
                   <input type="checkbox" id="releaseSelectAll" class="form-check-input">
                 </th>
+                <th>PL #</th>
+                <th>SO #</th>
+                <th>Customer</th>
                 <th>PL #</th>
                 <th>SO #</th>
                 <th>Customer</th>
@@ -570,6 +580,7 @@ const PPM = (() => {
     let html = '';
     rows.forEach(r => {
       (r.DocumentLines || []).forEach((ln, i) => {
+        // Allow missing LineStatus (some SAP versions omit it on open lines)
         if (ln.LineStatus && ln.LineStatus !== 'bost_Open') return;
         if (state.filterItemCode && ln.ItemCode !== state.filterItemCode) return;
         const openQty = parseFloat(ln.OpenQuantity ?? ln.Quantity ?? 0);
@@ -854,6 +865,7 @@ const PPM = (() => {
         $('#modalPickList').modal('hide');
         goTo('screen-release');
         toast(`Pick List #${state.pickListId} created & released!`, 'success');
+        loadOpenOrders(state.currentPage);  // refresh so picked lines disappear
         $('#pl-btnConfirm').prop('disabled', false)
           .html('<i class="bi bi-send me-1"></i>Create &amp; Release Pick List');
       },
@@ -963,6 +975,8 @@ const PPM = (() => {
   function buildSessionReleaseTable() {
     let html = '';
     state.pickLines.forEach((ln, i) => {
+      // Ensure pickedQty has a default so confirmPicked works without editing
+      if (ln.pickedQty === undefined) ln.pickedQty = ln.pickQty;
       html += `<tr>
         <td><a href="/orders/${ln.soEntry}" target="_blank" class="fw-semibold text-primary text-decoration-none">${ln.soNum}</a></td>
         <td>
@@ -1066,6 +1080,13 @@ const PPM = (() => {
   function postDeliveryDirect() {
     if (!state.deliveryLines.length) { toast('No delivery lines.', 'warning'); return; }
 
+    // Derive CardCode from lines in case state.cardCode was not set (session path)
+    const cardCode = state.cardCode
+      || state.deliveryLines[0]?.cardCode
+      || state.pickLines[0]?.cardCode
+      || '';
+    if (!cardCode) { toast('Cannot post delivery: customer code is missing.', 'danger'); return; }
+
     const today = new Date().toISOString().slice(0, 10);
     const docLines = state.deliveryLines.map(ln => ({
       BaseType:      17,
@@ -1076,7 +1097,7 @@ const PPM = (() => {
     }));
 
     const payload = {
-      CardCode:      state.cardCode,
+      CardCode:      cardCode,
       DocDate:       today,
       DocDueDate:    today,
       Comments:      '',
@@ -1126,8 +1147,9 @@ const PPM = (() => {
   function bindSearch() {
     $('#soSearch').on('input', function() {
       const q = $(this).val().toLowerCase();
+      if (!q) { applySOFilter(); return; }
       $('#soBody tr.so-row').each(function() {
-        $(this).toggle(!q || $(this).text().toLowerCase().includes(q));
+        $(this).toggle($(this).text().toLowerCase().includes(q));
       });
     });
     $('#custSearchInput').on('input', function() { renderCustomerList(state.customers, $(this).val()); });

@@ -423,24 +423,38 @@ class SAPClient:
             "has_more": (offset + page_size) < total_lines,
         }
 
+    def _resolve_sales_person(self, data: Dict) -> Dict:
+        """Inject SalesPersonName into any SAP document dict that has SalesPersonCode."""
+        sp_code = data.get("SalesPersonCode")
+        if sp_code and sp_code != -1:
+            sp_resp = self._get("SalesPersons", params={"$filter": f"SalesEmployeeCode eq {sp_code}"})
+            if sp_resp and sp_resp.status_code == 200:
+                sp_list = sp_resp.json().get("value", [])
+                data["SalesPersonName"] = sp_list[0].get("SalesEmployeeName", "—") if sp_list else "—"
+            else:
+                data["SalesPersonName"] = "—"
+        else:
+            data["SalesPersonName"] = "—"
+        return data
+
     def get_sales_order_by_id(self, doc_entry: int) -> Optional[Dict]:
         resp = self._get(f"Orders({doc_entry})")
         if resp and resp.status_code == 200:
-            return resp.json()
+            return self._resolve_sales_person(resp.json())
         return None
 
     def get_first_sales_order(self) -> Optional[Dict]:
         resp = self._get("Orders", params={"$orderby": "DocEntry asc", "$top": 1})
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
-            return data[0] if data else None
+            return self._resolve_sales_person(data[0]) if data else None
         return None
 
     def get_last_sales_order(self) -> Optional[Dict]:
         resp = self._get("Orders", params={"$orderby": "DocEntry desc", "$top": 1})
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
-            return data[0] if data else None
+            return self._resolve_sales_person(data[0]) if data else None
         return None
 
     def get_adjacent_sales_order(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
@@ -452,7 +466,7 @@ class SAPClient:
         })
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
-            return data[0] if data else None
+            return self._resolve_sales_person(data[0]) if data else None
         return None
 
     def create_sales_order(self, payload: Dict) -> Optional[Dict]:
@@ -944,6 +958,14 @@ class SAPClient:
     # ══════════════════════════════════════════════════════
 
     def get_business_partners(self, top: int = 2000, search: str = "") -> List[Dict]:
+        # Only cache non-search calls (search results vary by query)
+        cache_key = f"business_partners:{top}" if not search else None
+        if cache_key:
+            cached = _cache_get(cache_key)
+            if cached is not None:
+                logger.debug("get_business_partners → cache hit (%d records)", len(cached))
+                return cached
+
         self.ensure_authenticated()
         salespersons = self.get_sales_persons() or {}
         sales_map    = {s["SalesEmployeeCode"]: s for s in salespersons.get("value", [])}
@@ -962,6 +984,9 @@ class SAPClient:
         for bp in raw:
             bp["salesEmployeeDetails"] = sales_map.get(bp.get("SalesPersonCode"), {})
             bp["MarketDetails"]        = marketgroup.get(bp.get("GroupCode"), {})
+
+        if cache_key:
+            _cache_set(cache_key, raw)
         return raw
 
     def get_markets(self, search: str = "") -> Optional[Dict]:
@@ -990,11 +1015,18 @@ class SAPClient:
         return [{"SalesEmployeeCode": 0, "SalesEmployeeName": "No Sales Employee"}]
 
     def get_items(self, top: int = 10_000) -> List[Dict]:
-        return self._fetch_all(
+        cache_key = f"items:{top}"
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            logger.debug("get_items → cache hit (%d records)", len(cached))
+            return cached
+        data = self._fetch_all(
             "Items",
             select="ItemCode,ItemName,ItemsGroupCode,SalesItem,InventoryItem",
             top=top
         )
+        _cache_set(cache_key, data)
+        return data
 
     def get_item_by_code(self, item_code: str) -> Optional[Dict]:
         resp = self._get(f"Items('{item_code}')")

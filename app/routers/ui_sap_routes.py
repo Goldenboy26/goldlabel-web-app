@@ -157,7 +157,16 @@ async def api_customers():
     try:
         raw = sap_client.get_business_partners()
         slim = [
-            {"CardCode": bp.get("CardCode"), "CardName": bp.get("CardName")}
+            {
+                "CardCode":          bp.get("CardCode"),
+                "CardName":          bp.get("CardName"),
+                "Address":           bp.get("Address") or "",
+                "LicTradNum":        bp.get("FederalTaxID") or bp.get("LicTradNum") or "",
+                "Phone1":            bp.get("Phone1") or "",
+                "Balance":           bp.get("CurrentAccountBalance") or 0,
+                "SalesPersonCode":   bp.get("SalesPersonCode") or "",
+                "SalesPersonName":   (bp.get("salesEmployeeDetails") or {}).get("SalesEmployeeName") or "",
+            }
             for bp in (raw or [])
         ]
         return JSONResponse({"value": slim})
@@ -502,11 +511,11 @@ async def api_create_order(request: Request):
 
 @ui_sap_router.get("/orders/create", name="create_order_detail")
 async def create_sales_order_detail(request: Request):
-    customers = sap_client.get_business_partners()
-    items     = sap_client.get_items()
+    # Data is loaded lazily via /api/customers and /api/items JS calls.
+    # Do NOT fetch customers/items here — it blocks the page for 5-10s.
     return templates.TemplateResponse(
         "create_sales_order.html",
-        _ctx(request, customers=customers, items=items),
+        _ctx(request),
     )
 
 
@@ -605,7 +614,7 @@ async def sales_order_prev(request: Request, id: int):
 
 @ui_sap_router.get("/orders/{id}", name="order_detail")
 async def sales_order_detail(request: Request, id: int):
-    doc     = sap_client.get_sales_order_by_id(id)
+    doc     = sap_client.get_sales_order_by_id(id)  # SalesPersonName resolved inside
     next_pl = sap_client.get_adjacent_pick_list(id, "next")
     prev_pl = sap_client.get_adjacent_pick_list(id, "prev")
     return templates.TemplateResponse(
