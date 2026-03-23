@@ -1,651 +1,1157 @@
-{% extends "layout/layout.html" %}
+{% extends 'layout/layout.html' %}
 {% block title %}Create Sales Order{% endblock %}
 
 {% block style %}
 <style>
-:root {
-  --so-blue:   #1a56db;
-  --so-navy:   #0d1f3c;
-  --so-green:  #16a34a;
-  --so-border: #e8edf5;
-  --so-bg:     #f8fafc;
-}
+/* ── Shared chips ──────────────────────────── */
+.cp   { display:inline-block;font-size:11px;font-weight:600;padding:2px 8px;border-radius:4px;letter-spacing:.3px; }
+.cp-b { background:#eff6ff;color:#1d4ed8;border:1px solid #bfdbfe; }
+.cp-g { background:#f0fdf4;color:#15803d;border:1px solid #86efac; }
 
-/* Page header */
-.so-header {
-  background: linear-gradient(135deg, var(--so-navy) 0%, #0f3778 55%, var(--so-blue) 100%);
-  padding: 22px 28px 0;
-}
-.so-breadcrumb {
-  font-size: 10px; letter-spacing: 2px; text-transform: uppercase;
-  color: rgba(255,255,255,.45); display: flex; align-items: center; gap: 6px;
-  margin-bottom: 8px;
-}
-.so-breadcrumb .curr { color: rgba(255,255,255,.75); }
-.so-page-title {
-  font-size: 22px; font-weight: 700; color: #fff; margin: 0 0 18px;
-  display: flex; align-items: center; gap: 10px;
-}
+/* Toast handled by Bootstrap .toast + #soToasts container (see pick-and-pack pattern) */
 
-/* SAP workflow steps */
-.so-steps { display: flex; align-items: center; }
-.so-step  { display: flex; flex-direction: column; align-items: center; min-width: 88px; }
-.so-step__dot {
-  width: 34px; height: 34px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: rgba(255,255,255,.08); border: 2px solid rgba(255,255,255,.15);
-  font-size: 13px; color: rgba(255,255,255,.25); margin-bottom: 5px;
-}
-.so-step.active .so-step__dot {
-  background: var(--so-blue); border-color: #60a5fa; color: #fff;
-  box-shadow: 0 0 0 5px rgba(26,86,219,.25);
-}
-.so-step__lbl {
-  font-size: 10px; color: rgba(255,255,255,.3); white-space: nowrap; font-weight: 500;
-}
-.so-step.active .so-step__lbl { color: #93c5fd; font-weight: 700; }
-.so-step__line { flex: 1; height: 1px; background: rgba(255,255,255,.12); margin-bottom: 20px; }
+/* ── Line table ─────────────────────────────── */
+#linesTable { font-size:12px; min-width:1400px; }
+#linesWrap { overflow-x:auto; -webkit-overflow-scrolling:touch; }
+#linesTable thead th { background:#f8f9fa;color:#475569;
+                       font-size:11px;text-transform:uppercase;
+                       letter-spacing:.4px;white-space:nowrap;
+                       border-bottom:2px solid #e9ecef; }
+#linesTable td { vertical-align:middle;padding:4px 6px; }
+#linesTable input,
+#linesTable select { font-size:12px;height:28px;padding:2px 6px; }
 
-/* Cards */
-.so-card {
-  background: #fff; border: 1px solid var(--so-border); border-radius: 10px;
-  box-shadow: 0 1px 6px rgba(0,0,0,.05); overflow: hidden;
-}
-.so-card + .so-card { margin-top: 14px; }
-.so-card__hd {
-  display: flex; align-items: center; justify-content: space-between;
-  padding: 10px 16px; border-bottom: 1px solid #f0f4fa; background: var(--so-bg);
-}
-.so-card__title { display: flex; align-items: center; gap: 8px; font-weight: 600; font-size: 14px; }
-.so-icon {
-  width: 28px; height: 28px; border-radius: 7px;
-  display: flex; align-items: center; justify-content: center; font-size: 13px;
-}
-.so-icon-b  { background: #eff6ff; color: var(--so-blue); }
-.so-icon-g  { background: #f0fdf4; color: var(--so-green); }
-.so-icon-sl { background: #f1f5f9; color: #475569; }
-.so-card__bd { padding: 16px; }
+/* read-only fields */
+.f-ro { background:#f8f9fa!important;color:#6c757d; }
 
-/* Labels */
-.so-lbl {
-  display: block; font-size: 11px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .4px; color: #94a3b8; margin-bottom: 4px;
-}
+/* ── Summary table ──────────────────────────── */
+#summaryBox td { padding:5px 10px;font-size:13px; }
+.sum-lbl { color:#6c757d; }
+.sum-val { text-align:right;font-weight:600;min-width:120px; }
+.sum-grand td { font-size:15px;font-weight:700;color:#1d4ed8;border-top:2px solid #dee2e6; }
 
-/* Buttons */
-.btn-so-cust {
-  background: var(--so-blue); color: #fff; font-size: 13px; font-weight: 600;
-  padding: 5px 14px; border-radius: 7px; border: none; transition: all .15s;
-}
-.btn-so-cust:hover { background: #1d4ed8; color: #fff; transform: translateY(-1px); }
-.btn-so-item {
-  background: var(--so-green); color: #fff; font-size: 13px; font-weight: 600;
-  padding: 5px 14px; border-radius: 7px; border: none; transition: all .15s;
-}
-.btn-so-item:hover { background: #15803d; color: #fff; transform: translateY(-1px); }
-.btn-so-submit {
-  background: linear-gradient(135deg, #0f3778, var(--so-blue));
-  color: #fff; font-size: 14px; font-weight: 700; padding: 11px 0;
-  border: none; border-radius: 9px; width: 100%;
-  box-shadow: 0 3px 14px rgba(26,86,219,.35); transition: all .2s;
-}
-.btn-so-submit:hover { transform: translateY(-2px); color: #fff; }
-.btn-so-submit:disabled { opacity: .7; transform: none; }
+/* ── Header info row ────────────────────────── */
+.info-row .form-label { font-size:11px;font-weight:600;text-transform:uppercase;
+                        letter-spacing:.4px;color:#6c757d;margin-bottom:3px; }
+.info-row .form-control,
+.info-row .input-group { font-size:13px; }
 
-/* Lines table */
-.lines-empty {
-  text-align: center; padding: 52px 24px; color: #94a3b8;
+/* ── Fix invisible native date picker calendar icon ── */
+input[type="date"]::-webkit-calendar-picker-indicator {
+    opacity: 1;
+    cursor: pointer;
+    filter: invert(0.4);
+    width: 16px;
+    height: 16px;
 }
-.lines-empty i { font-size: 44px; opacity: .14; display: block; margin-bottom: 12px; }
-#tblLines { font-size: 12.5px; }
-#tblLines thead th {
-  font-size: 11px; font-weight: 700; text-transform: uppercase;
-  letter-spacing: .4px; color: #64748b; background: var(--so-bg);
-  padding: 9px 8px; border-bottom: 2px solid #e2e8f0;
-}
-#tblLines tbody tr:hover { background: #f0f7ff; }
-#tblLines tfoot td {
-  background: #eff6ff; border-top: 2px solid #bfdbfe; padding: 10px 8px;
-}
-.btn-rm {
-  background: none; border: none; padding: 0;
-  color: #fca5a5; font-size: 16px; cursor: pointer; line-height: 1;
-}
-.btn-rm:hover { color: #dc2626; }
-
-/* Summary card */
-.so-summary {
-  background: linear-gradient(150deg, var(--so-navy), #0f3778);
-  border-radius: 12px; padding: 22px; color: #fff; margin-bottom: 14px;
-}
-.so-summary__lbl    { font-size: 10px; letter-spacing: 1.5px; opacity: .5; text-transform: uppercase; }
-.so-summary__amount { font-size: 30px; font-weight: 800; letter-spacing: -1px; line-height: 1.1; }
-.so-summary__rows   { margin-top: 14px; padding-top: 14px; border-top: 1px solid rgba(255,255,255,.1); }
-.so-summary__row    { display: flex; justify-content: space-between; font-size: 12px; opacity: .65; margin-bottom: 6px; }
-
-/* Modals */
-.so-modal .modal-header {
-  background: linear-gradient(135deg, var(--so-navy), #1344a0);
-  color: #fff; border: none; padding: 14px 20px;
-}
-.so-modal.green .modal-header { background: linear-gradient(135deg, #064e3b, #059669); }
-.so-modal .modal-title { font-weight: 700; font-size: 16px; }
-.so-modal-search { padding: 12px 16px; border-bottom: 1px solid var(--so-border); background: var(--so-bg); }
-.so-modal table thead th {
-  font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .4px;
-  color: #64748b; background: #f1f5f9; padding: 9px 10px; border-bottom: 2px solid #e2e8f0;
-}
-.so-modal table tbody tr { cursor: pointer; }
-.so-modal table tbody tr:hover { background: #eff6ff; }
-.so-modal.green table tbody tr:hover { background: #f0fdf4; }
-.so-modal table tbody td { padding: 9px 10px; vertical-align: middle; font-size: 13px; }
-
-/* Misc */
-.cp { font-family: ui-monospace, monospace; font-size: 11.5px; padding: 2px 7px; border-radius: 5px; font-weight: 600; }
-.cp-b { background: #eff6ff; color: #1d4ed8; }
-.cp-g { background: #f0fdf4; color: #15803d; }
-.stock-ok   { background: #f0fdf4; color: #16a34a; border-color: #bbf7d0; }
-.stock-zero { background: #fff1f2; color: #dc2626; border-color: #fecdd3; }
-
-/* Toast rack */
-#toastRack {
-  position: fixed; bottom: 20px; right: 20px; z-index: 9999;
-  display: flex; flex-direction: column; gap: 8px; pointer-events: none;
-}
-.so-toast {
-  display: flex; align-items: center; gap: 10px;
-  padding: 10px 14px; border-radius: 8px; min-width: 260px; pointer-events: all;
-  box-shadow: 0 4px 18px rgba(0,0,0,.12); animation: tIn .2s ease;
-}
-@keyframes tIn { from { opacity:0; transform:translateY(6px); } to { opacity:1; } }
-@media (max-width:576px) { .so-steps { display: none; } }
 </style>
 {% endblock %}
 
 {% block content %}
 <div class="content-wrapper">
 
-  <div class="content-header" style="background:linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%);padding:18px 24px;">
-    <div class="container-fluid">
-      <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <div>
-          <small class="text-white-50 d-block" style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">Sales Module</small>
-          <h4 class="m-0 text-white fw-bold">Create Sales Orders</h4>
-        </div>
+<!-- ══ Page header ══════════════════════════════════════════════════════ -->
+<div class="content-header"
+     style="background:linear-gradient(135deg,#1e3a5f 0%,#2563eb 100%);padding:18px 24px;">
+  <div class="container-fluid">
+    <div class="d-flex align-items-center justify-content-between flex-wrap gap-2">
+      <div>
+        <small class="text-white-50 d-block"
+               style="font-size:11px;letter-spacing:1.5px;text-transform:uppercase;">
+          Sales Module
+        </small>
+        <h4 class="m-0 text-white fw-bold">Create Sales Order</h4>
       </div>
+      <a href="/orders" class="btn btn-outline-light btn-sm">
+        <i class="bi bi-arrow-left me-1"></i> Back to Orders
+      </a>
     </div>
-  </div>
-
-  <div class="container-fluid py-3">
-    <form id="soForm" novalidate autocomplete="off">
-      <div class="row g-3 pb-3">
-         <div class="col-lg-8">
-          <div class="card shadow-sm border-0">
-            <div class="card-header bg-white border-bottom d-flex align-items-center py-2">
-                <div>
-                  <i class="bi bi-person text-secondary-subtle fs-5 pe-1"></i>
-                  <span class="fw-semibold">Customer</span>
-                </div>
-                 <div class="text-end  ms-auto">
-                    <button type="button" class="btn btn-warning btn-sm fw-semibold text-dark" id="btnSearchCust">
-                      <i class="bi bi-search me-1"></i>Search Customer
-                    </button>
-                  </div>
-            </div>
-
-            <div class="card-body">
-                <div class="row g-3">
-                  <div class="col-sm-4">
-                    <label class="form-label text-muted small mb-1">Code <span class="text-danger">*</span></label>
-                    <div class="input-group input-group-sm">
-                      <input id="fCode" name="CardCode"
-                             class="form-control font-monospace"
-                             placeholder="Select customer…" readonly required>
-                      <button type="button" class="btn btn-outline-primary"
-                              onclick="CustomerModal.open()">
-                        <i class="bi bi-search" style="font-size:11px;"></i>
-                      </button>
-                    </div>
-                    <div class="invalid-feedback">Required.</div>
-                  </div>
-
-                  <div class="col-sm-8">
-                    <label  class="form-label text-muted small mb-1">Name</label>
-                    <input id="fName" name="CardName" class="form-control form-control-sm"
-                           placeholder="Auto-filled" readonly>
-                  </div>
-
-                  <div class="col-sm-4">
-                    <label  class="form-label text-muted small mb-1">TIN / Tax ID</label>
-                    <input id="fTin" name="FederalTaxID" class="form-control form-control-sm"
-                           value=""
-                           placeholder="Auto-filled" readonly>
-                  </div>
-
-                  <div class="col-sm-4">
-                    <label  class="form-label text-muted small mb-1">Phone</label>
-                    <input id="fPhone" name="Phone1" class="form-control form-control-sm"
-                           placeholder="Auto-filled" readonly>
-                  </div>
-
-                  <div class="col-sm-4">
-                    <label  class="form-label text-muted small mb-1">Account Balance</label>
-                    <input id="fBalance" name="CurrentAccountBalance" class="form-control form-control-sm"
-                           placeholder="Auto-filled" readonly>
-                  </div>
-
-                   <div class="col-sm-4">
-                    <label  class="form-label text-muted small mb-1">Sales Person</label>
-                    <input id="fSalesPerson" name="SalesPerson" class="form-control form-control-sm"
-                           placeholder="Auto-filled" readonly>
-                  </div>
-
-                  <div class="col-12">
-                    <label  class="form-label text-muted small mb-1">Ship-To Address</label>
-                    <textarea id="fAddr" name="Address"
-                              class="form-control form-control-sm" rows="2"
-                              placeholder="Auto-filled from customer record"
-                              >
-                    </textarea>
-                  </div>
-
-                </div>
-              </div>
-            </div>{# /customer card #}
-          </div>
-         <div class="col-lg-4">
-
-          <div class="so-summary">
-            <div class="so-summary__lbl">ORDER TOTAL</div>
-            <div class="so-summary__amount" id="sumTotal">₱ 0.00</div>
-            <div class="so-summary__rows">
-              <div class="so-summary__row"><span>Items</span><span id="sumCnt">0</span></div>
-              <div class="so-summary__row"><span>Subtotal</span><span id="sumSub">₱ 0.00</span></div>
-              <div class="so-summary__row"><span>VAT (12%)</span><span id="sumVat">₱ 0.00</span></div>
-            </div>
-          </div>
-        </div>
-
-
-
-
-
-          <div class="col-12 pb-3">
-           <div class="card shadow-sm border-0">
-                    <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
-                          <i class="bi bi-calendar3 fs-5 text-success"></i>
-                          <span class="fw-semibold"> Document Details</span>
-
-                    </div>
-
-                    <div class="card-body">
-                      <div class="row g-3">
-                        <div class="col-sm-4">
-                          <label class="so-lbl">Posting Date <span class="text-danger">*</span></label>
-                          <input type="date" name="DocDate" id="fDocDate"
-                                 class="form-control form-control-sm" required>
-                          <div class="invalid-feedback">Required.</div>
-                        </div>
-                        <div class="col-sm-4">
-                          <label class="so-lbl">Delivery Date <span class="text-danger">*</span></label>
-                          <input type="date" name="DocDueDate" id="fDocDue"
-                                 class="form-control form-control-sm" required>
-                          <div class="invalid-feedback">Required.</div>
-                        </div>
-
-                        <div class="col-12">
-                          <label class="so-lbl">Remarks</label>
-                          <textarea name="Comments" class="form-control form-control-sm" rows="2"
-                                    placeholder="Optional…">
-                          </textarea>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-        </div>
-
-
-         <div class="col-12">
-            <div class="card shadow-sm border-0">
-              <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
-               <div>
-                  <i class="bi bi-box-seam text-success fs-5"></i>
-                  <span class="fw-semibold">Document Lines</span>
-                  <span class="badge bg-light text-dark ms-auto"></span>
-               </div>
-
-              <div>
-                <button type="button" class="btn btn-success btn-sm" onclick="ItemModal.open()">
-                  <i class="bi bi-plus-lg me-1"></i>Add First Item
-                </button>
-              </div>
-
-              </div>
-              <div class="card-body p-0">
-                <div class="table-responsive">
-                  <table class="table table-hover mb-0" id="itemsTable">
-                    <thead style="background:#f8f9fa;">
-                      <tr>
-                        <th class="ps-3">SO #</th>
-                        <th class="ps-3">#</th>
-                        <th>Item Code</th>
-                        <th>Description</th>
-                        <th class="text-end">Qty</th>
-                        <th class="text-end">Price</th>
-                        <th>Warehouse</th>
-                        <th>Pick List #</th>
-                        <th>Item Remarks</th>
-                        <th class="text-end pe-3">Line Total</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {% for d in [] %}
-                      <tr>
-                        <td class="ps-3 text-muted"><a href="#" target="_blank"></a></td>
-                      </tr>
-                      {% endfor %}
-                    </tbody>
-                    <tfoot>
-                      <tr style="background:#f0fff8;">
-                        <td colspan="8" class="text-end fw-bold ps-3">TOTAL</td>
-                        <td class="text-end pe-3 fw-bold text-success fs-6"></td>
-                      </tr>
-                    </tfoot>
-                  </table>
-                </div>
-              </div>
-            </div>
-
-
-          <div class="so-card">
-            <div class="so-card__hd">
-              <div class="so-card__title">
-                <div class="so-icon so-icon-g"><i class="bi bi-table"></i></div>
-                Document Lines
-                <span class="badge bg-light text-dark border" id="lineCnt">0 items</span>
-              </div>
-<!--              <div id="linesEmpty" class="lines-empty">-->
-<!--                <i class="bi bi-box-seam"></i>-->
-<!--                <p class="mb-3 small">No items yet. Click <strong>Add Item</strong>.</p>-->
-<!--                <button type="button" class="btn btn-success btn-sm" onclick="ItemModal.open()">-->
-<!--                  <i class="bi bi-plus-lg me-1"></i>Add First Item-->
-<!--                </button>-->
-<!--              </div>-->
-
-            </div>
-
-
-            <div id="linesWrap" style="display:none;">
-              <div class="table-responsive">
-                <table id="tblLines" class="table table-hover align-middle mb-0">
-                  <thead>
-                    <tr>
-                      <th style="width:30px;">#</th>
-                      <th style="min-width:130px;">Item Code</th>
-                      <th>Description</th>
-                      <th class="text-end" style="width:88px;">Qty</th>
-                      <th class="text-center" style="width:60px;">UOM</th>
-                      <th class="text-end" style="width:118px;">Unit Price</th>
-                      <th class="text-center" style="width:84px;">Warehouse</th>
-                      <th class="text-end" style="width:118px;">Line Total</th>
-                      <th style="width:30px;"></th>
-                    </tr>
-                  </thead>
-                  <tbody id="linesBody">
-
-                    {% for ln in form_lines | default([]) %}
-                    <tr class="so-ln" data-key="{{ loop.index0 }}">
-                      <td class="text-muted rn">{{ loop.index }}</td>
-                      <td>
-                        <div class="input-group input-group-sm">
-                          <input type="text" name="ItemCode[]"
-                                 class="form-control font-monospace l-code"
-                                 value="{{ ln.ItemCode | default('', true) }}" required>
-                          <button type="button"
-                                  class="btn btn-outline-secondary py-0 px-2 btn-row-srch"
-                                  data-key="{{ loop.index0 }}">
-                            <i class="bi bi-search" style="font-size:11px;"></i>
-                          </button>
-                        </div>
-                      </td>
-                      <td>
-                        <input type="text" name="ItemDescription[]"
-                               class="form-control form-control-sm l-desc"
-                               value="{{ ln.ItemDescription | default('', true) }}">
-                      </td>
-                      <td>
-                        <input type="number" name="Quantity[]"
-                               class="form-control form-control-sm text-end l-qty"
-                               value="{{ ln.Quantity | default(1) | float }}"
-                               min="0.0001" step="0.0001" required>
-                      </td>
-                      <td>
-                        <input type="text" name="UomCode[]"
-                               class="form-control form-control-sm text-center l-uom"
-                               value="{{ ln.UomCode | default('PCS', true) }}"
-                               style="width:52px;">
-                      </td>
-                      <td>
-                        <input type="number" name="UnitPrice[]"
-                               class="form-control form-control-sm text-end l-price"
-                               value="{{ ln.UnitPrice | default(0) | float }}"
-                               min="0" step="0.01">
-                      </td>
-                      <td>
-                        <input type="text" name="WarehouseCode[]"
-                               class="form-control form-control-sm text-center l-wh"
-                               value="{{ ln.WarehouseCode | default('', true) }}"
-                               style="width:70px;" required>
-                      </td>
-                      <td class="text-end l-total fw-semibold text-primary">
-                        {{ "₱ {:,.2f}".format(
-                          (ln.Quantity  | default(1) | float) *
-                          (ln.UnitPrice | default(0) | float)
-                        ) }}
-                      </td>
-                      <td>
-                        <button type="button" class="btn-rm btn-row-rm" data-key="{{ loop.index0 }}">
-                          <i class="bi bi-x-circle-fill"></i>
-                        </button>
-                      </td>
-                    </tr>
-                    {% endfor %}
-                  </tbody>
-                  <tfoot>
-                    <tr>
-                      <td colspan="7" class="text-end fw-semibold" style="font-size:12px;">
-                        <span class="text-muted fw-normal" id="ftCnt"></span> SUBTOTAL
-                      </td>
-                      <td class="text-end fw-bold text-primary" id="ftTotal"
-                          style="font-size:15px;">₱ 0.00</td>
-                      <td></td>
-                    </tr>
-                  </tfoot>
-                </table>
-              </div>
-            </div>
-          </div>
-
-        </div>
-      </div>
-    </form>
   </div>
 </div>
 
+<section class="content mt-3">
+  <div class="container-fluid">
+  <form id="soForm" novalidate>
 
-<div class="modal fade so-modal" id="modalCust" tabindex="-1" aria-hidden="true">
-  <div class="modal-dialog modal-xl modal-dialog-scrollable">
-    <div class="modal-content border-0 shadow-lg">
-
-      <div class="modal-header">
-        <div>
-          <h5 class="modal-title"><i class="bi bi-people-fill me-2"></i>Customer Search</h5>
-          <small style="opacity:.7;">Click any row to select and auto-fill the form</small>
-        </div>
-        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <!-- ══ HEADER CARD ═══════════════════════════════════════════════════ -->
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+        <i class="bi bi-receipt text-primary fs-5"></i>
+        <span class="fw-semibold">Sales Order Header</span>
       </div>
+      <div class="card-body info-row">
+        <div class="row g-3">
 
-      <div class="so-modal-search">
-        <div class="input-group">
-          <span class="input-group-text bg-white border-end-0">
-            <i class="bi bi-search" style="font-size:12px;color:#94a3b8;"></i>
-          </span>
-          <input type="text" id="custQ"
-                 class="form-control border-start-0 ps-0"
-                 placeholder="Search by code or name…" autocomplete="off">
-          <button class="btn btn-primary" id="btnCustSrch">Search</button>
-        </div>
+          <!-- Customer -->
+          <div class="col-md-4">
+            <label class="form-label">Customer <span class="text-danger">*</span></label>
+            <div class="input-group input-group-sm">
+              <input id="fCode" type="text"
+                     class="form-control font-monospace fw-bold"
+                     placeholder="Customer Code" readonly required>
+              <button id="btnSearchCust" type="button"
+                      class="btn btn-outline-primary" title="Search customer">
+                <i class="bi bi-search"></i>
+              </button>
+            </div>
+            <input id="fName" type="text"
+                   class="form-control form-control-sm mt-1 f-ro"
+                   placeholder="Customer Name" readonly>
+            <span id="custBadge" class="badge bg-success-subtle text-success border border-success-subtle mt-1"
+                  style="display:none;font-size:11px;">
+              <i class="bi bi-check-circle me-1"></i>Customer selected
+            </span>
+          </div>
+
+          <!-- Dates -->
+          <div class="col-md-2">
+            <label class="form-label">Posting Date <span class="text-danger">*</span></label>
+            <input id="fDocDate" name="DocDate" type="date"
+                   class="form-control form-control-sm" required>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Delivery Date <span class="text-danger">*</span></label>
+            <input id="fDocDueDate" name="DocDueDate" type="date"
+                   class="form-control form-control-sm" required>
+          </div>
+
+          <!-- Sales Person -->
+          <div class="col-md-2">
+            <label class="form-label">Sales Person</label>
+            <input id="fSalesPerson" name="SalesPersonName" type="text"
+                   class="form-control form-control-sm f-ro"
+                   placeholder="—" readonly>
+            <input id="fSlpCode" name="SalesPersonCode" type="hidden">
+          </div>
+
+          <!-- Remarks -->
+          <div class="col-md-2">
+            <label class="form-label">Remarks</label>
+            <input name="Comments" type="text"
+                   class="form-control form-control-sm" placeholder="Optional">
+          </div>
+
+          <!-- Reference No. (NumAtCard) — auto-generated, user-editable -->
+          <div class="col-md-2">
+            <label class="form-label d-flex align-items-center justify-content-between">
+              Reference No.
+              <button type="button" id="btnRegenRef" disabled
+                      class="btn btn-link p-0 ms-1 text-muted"
+                      title="Generate a new reference number"
+                      style="font-size:11px;line-height:1;">
+                <i class="bi bi-arrow-repeat"></i>
+              </button>
+            </label>
+            <input id="fNumAtCard" name="NumAtCard" type="text" disabled
+                   class="form-control form-control-sm font-monospace"
+                   placeholder="Auto-generated"
+                   title="Customer reference / PO number (NumAtCard). Auto-generated — you can edit it.">
+          </div>
+
+          <!-- Customer info row -->
+          <div class="col-md-3">
+            <label class="form-label">TIN</label>
+            <input id="fTin" type="text"
+                   class="form-control form-control-sm f-ro font-monospace" readonly>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Phone</label>
+            <input id="fPhone" type="text"
+                   class="form-control form-control-sm f-ro" readonly>
+          </div>
+          <div class="col-md-3">
+            <label class="form-label">Ship-To Address</label>
+            <input id="fAddr" type="text"
+                   class="form-control form-control-sm f-ro" readonly>
+          </div>
+          <div class="col-md-2">
+            <label class="form-label">Balance</label>
+            <input id="fBalance" type="text"
+                   class="form-control form-control-sm f-ro text-end" readonly>
+          </div>
+
+        </div><!-- /row -->
       </div>
+    </div><!-- /header card -->
 
-      <div class="modal-body p-0">
-        <div class="table-responsive">
-          <table id="dtCust" class="table align-middle w-100 mb-0">
+
+    <!-- ══ ITEM LINES CARD ═══════════════════════════════════════════════ -->
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+        <i class="bi bi-list-ul text-success fs-5"></i>
+        <span class="fw-semibold">Item Lines</span>
+        <span class="badge bg-primary ms-1" id="lineCnt" style="font-size:11px;">0 items</span>
+        <button type="button" id="btnAddItem"
+                class="btn btn-warning btn-sm fw-semibold text-dark ms-auto">
+          <i class="bi bi-plus-circle me-1"></i> Add Item
+        </button>
+      </div>
+      <div class="card-body p-0">
+
+        <!-- Empty state -->
+        <div id="linesEmpty" class="text-center py-5 text-muted">
+          <i class="bi bi-inbox d-block"
+             style="font-size:40px;opacity:.12;margin-bottom:10px;"></i>
+          <span style="font-size:13px;">No items yet. Click <b>Add Item</b> to begin.</span>
+        </div>
+
+        <!-- Table wrapper (scrollable) -->
+        <div id="linesWrap" class="table-responsive" style="display:none;overflow-x:auto;-webkit-overflow-scrolling:touch;">
+          <table class="table table-hover table-bordered mb-0" id="linesTable" style="min-width:1400px;">
             <thead>
               <tr>
-                <th style="width:120px;">Code</th>
+                <th style="width:32px;">#</th>
+                <th style="min-width:130px;">Item Code</th>
+                <th style="min-width:180px;">Description</th>
+                <th style="width:72px;">Qty</th>
+                <th style="width:60px;">UoM</th>
+                <th style="min-width:140px;">Price List</th>
+                <th style="min-width:130px;">Tax Code</th>
+                <th style="min-width:110px;">Warehouse</th>
+                <th style="width:105px;">Unit Price</th>
+                <th style="width:110px;">Override Price</th>
+                <th style="width:105px;">Line Total</th>
+                <th style="width:105px;">Gross Total</th>
+                <th style="min-width:130px;">Remarks</th>
+                <th style="width:36px;"></th>
+              </tr>
+            </thead>
+            <tbody id="linesBody"></tbody>
+          </table>
+        </div>
+
+        <!-- Footer totals bar -->
+        <div id="linesFoot" class="border-top px-3 py-2 d-none"
+             style="background:#f8f9fa;font-size:12px;color:#6c757d;">
+          <span id="ftCnt"></span>
+          Subtotal: <strong id="ftTotal" class="text-dark ms-1">₱ 0.00</strong>
+        </div>
+
+      </div>
+    </div><!-- /lines card -->
+
+
+    <!-- ══ FOOTER CARD ════════════════════════════════════════════════════ -->
+    <div class="card shadow-sm border-0 mb-3">
+      <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
+        <i class="bi bi-calculator text-secondary fs-5"></i>
+        <span class="fw-semibold">Totals &amp; Discount</span>
+      </div>
+      <div class="card-body">
+        <div class="row justify-content-end">
+
+          <!-- Discount inputs -->
+          <div class="col-md-4 mb-3">
+            <label class="form-label" style="font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:#6c757d;">
+              Document Discount
+            </label>
+            <div class="input-group input-group-sm mb-2">
+              <span class="input-group-text" style="width:36px;">%</span>
+              <input id="fDiscPct" type="number" min="0" max="100" step="0.01"
+                     class="form-control" placeholder="e.g. 5"
+                     title="Percentage discount on the whole document">
+            </div>
+            <div class="input-group input-group-sm">
+              <span class="input-group-text" style="width:36px;">₱</span>
+              <input id="fDiscAmt" type="number" min="0" step="0.01"
+                     class="form-control" placeholder="e.g. 500.00"
+                     title="Fixed peso discount on the whole document">
+            </div>
+            <small class="text-muted d-block mt-1" style="font-size:11px;">
+              Fill one only — they are mutually exclusive.
+            </small>
+          </div>
+
+          <!-- Summary -->
+          <div class="col-md-4">
+            <table class="table table-sm mb-0" id="summaryBox">
+              <tr>
+                <td class="sum-lbl">Line Items</td>
+                <td class="sum-val" id="sumCnt">0</td>
+              </tr>
+              <tr>
+                <td class="sum-lbl">Subtotal (excl. VAT)</td>
+                <td class="sum-val" id="sumSub">₱ 0.00</td>
+              </tr>
+              <tr>
+                <td class="sum-lbl">Total VAT</td>
+                <td class="sum-val" id="sumVat">₱ 0.00</td>
+              </tr>
+              <tr>
+                <td class="sum-lbl text-danger">Discount</td>
+                <td class="sum-val text-danger" id="sumDisc">– ₱ 0.00</td>
+              </tr>
+              <tr class="sum-grand">
+                <td>Doc Total</td>
+                <td class="sum-val" id="sumTotal">₱ 0.00</td>
+              </tr>
+            </table>
+          </div>
+
+        </div>
+      </div>
+    </div><!-- /footer card -->
+
+
+    <!-- ── Submit buttons ─────────────────────────────────────────────── -->
+    <div class="d-flex justify-content-end gap-2 mb-5">
+      <a href="/orders" class="btn btn-outline-secondary">
+        <i class="bi bi-x-circle me-1"></i> Cancel
+      </a>
+      <button id="btnSubmit" type="submit" class="btn btn-primary fw-semibold px-4">
+        <i class="bi bi-check-circle-fill me-1"></i> Create Sales Order
+      </button>
+    </div>
+
+  </form>
+  </div><!-- /container-fluid -->
+</section>
+
+{# ── Toast Container ──────────────────────────────────────────── #}
+<div id="soToasts" class="position-fixed bottom-0 end-0 p-3" style="z-index:9999;"></div>
+</div><!-- /content-wrapper -->
+
+
+<!-- ════════════════════════════════════════════════════════════════════
+     CUSTOMER MODAL
+════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalCust" tabindex="-1">
+  <div class="modal-dialog modal-xl modal-dialog-scrollable">
+    <div class="modal-content">
+      <div class="modal-header py-2"
+           style="background:linear-gradient(135deg,#1e3a5f,#2563eb);">
+        <h6 class="modal-title text-white fw-semibold mb-0">
+          <i class="bi bi-people me-2"></i>Select Customer
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="p-3 border-bottom d-flex gap-2 align-items-center">
+          <input id="custQ" type="text" class="form-control form-control-sm"
+                 placeholder="Search by code or name…" style="max-width:300px;">
+          <button id="btnCustSrch" class="btn btn-sm btn-primary">
+            <i class="bi bi-search me-1"></i>Search
+          </button>
+          <small id="custInfo" class="ms-auto text-muted"></small>
+        </div>
+        <div class="table-responsive" style="max-height:460px;overflow-y:auto;">
+          <table id="dtCust" class="table table-hover table-sm mb-0">
+            <thead style="position:sticky;top:0;background:#f8f9fa;z-index:1;">
+              <tr>
+                <th class="ps-3">Code</th>
                 <th>Name</th>
                 <th>Address</th>
-                <th style="width:130px;">TIN</th>
-                <th style="width:105px;">Phone</th>
-                <th style="width:110px;text-align:right;">Balance</th>
+                <th>TIN</th>
+                <th>Phone</th>
+                <th class="text-end pe-3">Balance</th>
               </tr>
             </thead>
             <tbody id="dtCustBody">
-              {% if customers %}
-                {% for c in customers %}
-                <tr
-                  data-code="{{ c.CardCode    | default('') | e }}"
-                  data-name="{{ c.CardName    | default('') | e }}"
-                  data-addr="{{ c.Address | default(c.Address) | default('') | e }}"
-                  data-tin="{{ c.FederalTaxID   | default('') | e }}"
-                  data-phone="{{ c.Phone1     | default('') | e }}"
-                  data-balance="{{ c.CurrentAccountBalance | default('') | e }}"
-                  data-salesperson="{{ c.salesEmployeeDetails.SalesEmployeeName | default('') | e }}"
-                  >
-                  <td><span class="cp cp-b">{{ c.CardCode | default('—', true) }}</span></td>
-                  <td class="fw-medium">{{ c.CardName | default('N/A', true) }}</td>
-                  <td class="text-muted" style="font-size:12px;">
-                    {{ c.Address | default(c.Address) | default('N/A', true) | truncate(42) }}
-                  </td>
-                  <td class="text-muted font-monospace" style="font-size:11px;">
-                    {{ c.FederalTaxID | default('N/A', true) }}
-                  </td>
-                  <td class="text-muted" style="font-size:12px;">
-                    {{ c.Phone1 | default('—', true) }}
-                  </td>
-                  <td class="text-end pe-3" style="font-size:12px;">
-                    {{ "₱ {:,.2f}".format(c.CurrentAccountBalance | default(0) | float) }}
-                  </td>
-                </tr>
-                {% endfor %}
-              {% endif %}
+              {% for c in customers %}
+              <tr style="cursor:pointer;"
+                  data-code="{{ c.CardCode }}"
+                  data-name="{{ c.CardName }}"
+                  data-addr="{{ c.Address or '' }}"
+                  data-tin="{{ c.LicTradNum or c.get('FederalTaxID','') }}"
+                  data-phone="{{ c.Phone1 or '' }}"
+                  data-balance="{{ c.CurrentAccountBalance or 0 }}"
+                  data-slp-code="{{ c.SalesPersonCode or '' }}"
+                  data-slp-name="{{ (c.salesEmployeeDetails.SalesEmployeeName if c.salesEmployeeDetails else '') or '' }}">
+                <td class="ps-3"><span class="cp cp-b">{{ c.CardCode }}</span></td>
+                <td class="fw-medium">{{ c.CardName }}</td>
+                <td class="text-muted" style="font-size:11px;">{{ c.Address or '—' }}</td>
+                <td class="text-muted font-monospace" style="font-size:11px;">{{ c.LicTradNum or c.get('FederalTaxID','—') }}</td>
+                <td class="text-muted" style="font-size:11px;">{{ c.Phone1 or '—' }}</td>
+                <td class="text-end pe-3" style="font-size:12px;">₱ {{ "%.2f"|format(c.CurrentAccountBalance or 0) }}</td>
+              </tr>
+              {% endfor %}
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div class="modal-footer border-0 bg-light py-2">
-        <span class="text-muted small me-auto" id="custInfo"></span>
-        <button class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
       </div>
     </div>
   </div>
 </div>
 
 
-<div class="modal fade so-modal green" id="modalItem" tabindex="-1" aria-hidden="true">
+<!-- ════════════════════════════════════════════════════════════════════
+     ITEM MODAL
+════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalItem" tabindex="-1">
   <div class="modal-dialog modal-xl modal-dialog-scrollable">
-    <div class="modal-content border-0 shadow-lg">
-
-      <div class="modal-header">
-        <div>
-          <h5 class="modal-title"><i class="bi bi-box-seam me-2"></i>Item Search</h5>
-          <small style="opacity:.7;">Click any row to add to document lines</small>
-        </div>
-        <button class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+    <div class="modal-content">
+      <div class="modal-header py-2"
+           style="background:linear-gradient(135deg,#166534,#16a34a);">
+        <h6 class="modal-title text-white fw-semibold mb-0">
+          <i class="bi bi-boxes me-2"></i>Select Item
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
       </div>
-
-      <div class="so-modal-search">
-        <div class="input-group">
-          <span class="input-group-text bg-white border-end-0">
-            <i class="bi bi-search" style="font-size:12px;color:#94a3b8;"></i>
-          </span>
-          <input type="text" id="itemQ"
-                 class="form-control border-start-0 ps-0"
-                 placeholder="Search by item code or name…" autocomplete="off">
-          <button class="btn btn-success" id="btnItemSrch">Search</button>
-        </div>
-      </div>
-
       <div class="modal-body p-0">
-        <div class="table-responsive">
-          <table id="dtItem" class="table align-middle w-100 mb-0">
-            <thead>
+        <div class="p-3 border-bottom d-flex gap-2 align-items-center">
+          <input id="itemQ" type="text" class="form-control form-control-sm"
+                 placeholder="Search by code or name…" style="max-width:300px;">
+          <button id="btnItemSrch" class="btn btn-sm btn-success">
+            <i class="bi bi-search me-1"></i>Search
+          </button>
+          <small id="itemInfo" class="ms-auto text-muted"></small>
+        </div>
+        <div class="table-responsive" style="max-height:460px;overflow-y:auto;">
+          <table id="dtItem" class="table table-hover table-sm mb-0">
+            <thead style="position:sticky;top:0;background:#f8f9fa;z-index:1;">
               <tr>
-                <th style="width:130px;">Item Code</th>
+                <th class="ps-3">Code</th>
                 <th>Name</th>
-                <th style="width:65px;text-align:center;">UOM</th>
-                <th style="width:115px;text-align:right;">Price</th>
-                <th style="width:95px;text-align:right;">Stock</th>
-                <th style="width:95px;text-align:center;">Warehouse</th>
               </tr>
             </thead>
             <tbody id="dtItemBody">
-
-              {% if items %}
-                {% for item in items %}
-                <tr
-                  data-code="{{ item.ItemCode        | default('') | e }}"
-                  data-name="{{ item.ItemName        | default('') | e }}"
-                  data-price="{{ item.OnHand     | default(0) | float }}"
-                  data-uom="{{ item.SalUnitMsr       | default('PCS') | e }}"
-                  data-wh="{{ item.DfltWH  | default('') | e }}"
-                  data-stock="{{ item.QuantityOnStock | default(0) | int }}">
-                  <td><span class="cp cp-g">{{ item.ItemCode | default('—', true) }}</span></td>
-                  <td class="fw-medium">{{ item.ItemName | default('N/A', true) }}</td>
-                  <td class="text-center text-muted" style="font-size:12px;">
-                    {{ item.SalesUnit | default('PCS', true) }}
-                  </td>
-                  <td class="text-end pe-2">
-                    {{ "₱ {:,.2f}".format(item.SalesPrice | default(0) | float) }}
-                  </td>
-                  <td class="text-end pe-2">
-                    {% set s = item.QuantityOnStock | default(0) | int %}
-                    <span class="badge border {% if s > 0 %}stock-ok{% else %}stock-zero{% endif %}"
-                          style="font-size:11px;">{{ s }}</span>
-                  </td>
-                  <td class="text-center">
-                    <span class="badge bg-secondary-subtle text-secondary border"
-                          style="font-size:11px;">
-                      {{ item.DefaultWarehouse | default('—', true) }}
-                    </span>
-                  </td>
-                </tr>
-                {% endfor %}
-              {% endif %}
+              {% for i in items %}
+              <tr style="cursor:pointer;"
+                  data-code="{{ i.ItemCode }}"
+                  data-name="{{ i.ItemName or i.ItemCode }}">
+                <td class="ps-3"><span class="cp cp-g">{{ i.ItemCode }}</span></td>
+                <td class="fw-medium" style="font-size:12px;">{{ i.ItemName or '—' }}</td>
+              </tr>
+              {% endfor %}
             </tbody>
           </table>
         </div>
-      </div>
-
-      <div class="modal-footer border-0 bg-light py-2">
-        <span class="text-muted small me-auto" id="itemInfo"></span>
-        <button class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">Close</button>
       </div>
     </div>
   </div>
 </div>
 
-<div id="toastRack"></div>
+
+<!-- ════════════════════════════════════════════════════════════════════
+     WAREHOUSE PICKER MODAL
+════════════════════════════════════════════════════════════════════ -->
+<div class="modal fade" id="modalWhs" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <div class="modal-header py-2"
+           style="background:linear-gradient(135deg,#4c1d95,#7c3aed);">
+        <h6 class="modal-title text-white fw-semibold mb-0">
+          <i class="bi bi-building me-2"></i>Select Warehouse
+        </h6>
+        <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body p-0">
+        <div class="p-3 border-bottom">
+          <input id="whsQ" type="text" class="form-control form-control-sm"
+                 placeholder="Filter warehouses…" style="max-width:260px;">
+        </div>
+        <div class="table-responsive" style="max-height:380px;overflow-y:auto;">
+          <table class="table table-hover table-sm mb-0">
+            <thead style="position:sticky;top:0;background:#f8f9fa;z-index:1;">
+              <tr>
+                <th class="ps-3">Code</th>
+                <th>Name</th>
+              </tr>
+            </thead>
+            <tbody id="whsBody">
+              <tr><td colspan="2" class="text-center py-4 text-muted">
+                <div class="spinner-border spinner-border-sm me-2"></div>Loading…
+              </td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
 {% endblock %}
+
 
 {% block script %}
 <script>
+/* ═══════════════════════════════════════════════════════════════════
+   GLOBALS
+═══════════════════════════════════════════════════════════════════ */
+const U = {
+  str(v, fb='')  { return (v !== null && v !== undefined && String(v).trim() !== '') ? String(v) : fb; },
+  num(v, fb=0)   { const n = parseFloat(v); return isNaN(n) ? fb : n; },
+  cur(v)         { return '₱ ' + U.num(v).toLocaleString('en-PH', {minimumFractionDigits:2, maximumFractionDigits:2}); },
+  fmt(v)         { return U.num(v).toLocaleString('en-PH', {minimumFractionDigits:2, maximumFractionDigits:2}); },
+  parse(s)       { return parseFloat(String(s||'').replace(/,/g,'')) || 0; },
+  esc(s)         { return String(s??'').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); },
+};
 
-  window._KEY = {{ form_lines | default([]) | length }};
-  window._DEFAULT_WH = '{{ default_warehouse | default("") | e }}';
-  window._IsNotEmptyFormLines = {{ (form_lines | default([]) | length > 0) | tojson }};;
+// Lookup caches (loaded once)
+let _vatGroups  = [];   // [{Code, Name, Rate}]
+let _warehouses = [];   // [{WarehouseCode, WarehouseName}]
+let _priceLists = [];   // [{PriceListNo, PriceListName}]
 
+let _lineKey   = 0;
+let _whsTarget = null;  // row key currently selecting warehouse for
+
+function _noData(icon, msg) {
+  return `<div class="text-center py-4 text-muted">
+    <i class="bi bi-${icon} d-block" style="font-size:28px;opacity:.18;margin-bottom:8px;"></i>
+    <span style="font-size:13px;">${msg}</span></div>`;
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   INIT
+═══════════════════════════════════════════════════════════════════ */
+/* ═══════════════════════════════════════════════════════════════════
+   REFERENCE NUMBER GENERATOR  (NumAtCard)
+   Format:  YYYYMMDDHHmmssNNN
+   - YYYYMMDDHHmmss : timestamp (14 digits, millisecond-level uniqueness)
+   - NNN            : 3 extra random digits for extra collision safety
+   Total: 17 pure digits — unique per submission
+═══════════════════════════════════════════════════════════════════ */
+function genRefNum() {
+  const d   = new Date();
+  const ts  = d.getFullYear().toString()
+    + String(d.getMonth() + 1).padStart(2, '0')
+    + String(d.getDate()).padStart(2, '0')
+    + String(d.getHours()).padStart(2, '0')
+    + String(d.getMinutes()).padStart(2, '0')
+    + String(d.getSeconds()).padStart(2, '0')
+    + String(d.getMilliseconds()).padStart(3, '0');
+  const rand = String(Math.floor(Math.random() * 1000)).padStart(3, '0');
+  return ts + rand;
+}
+
+$(function () {
+  // Default dates
+  const today = new Date().toISOString().split('T')[0];
+  if (!$('#fDocDate').val())    $('#fDocDate').val(today);
+  if (!$('#fDocDueDate').val()) $('#fDocDueDate').val(today);
+
+  // Auto-generate Reference No. on load (user can edit or regenerate)
+  $('#fNumAtCard').val(genRefNum());
+  $('#btnRegenRef').on('click', function () {
+    $('#fNumAtCard').val(genRefNum());
+    // Brief flash to confirm regeneration
+    $('#fNumAtCard').addClass('border-primary');
+    setTimeout(() => $('#fNumAtCard').removeClass('border-primary'), 600);
+  });
+
+  CustomerModal.init();
+  ItemModal.init();
+
+  $('#btnSearchCust').on('click', () => CustomerModal.open());
+  $('#btnAddItem').on('click',    () => ItemModal.open());
+
+  // Discount — mutual exclusion + recalc
+  $('#fDiscPct').on('input', function () {
+    if ($(this).val()) $('#fDiscAmt').val('');
+    recalcAll();
+  });
+  $('#fDiscAmt').on('input', function () {
+    if ($(this).val()) $('#fDiscPct').val('');
+    recalcAll();
+  });
+
+  $('#soForm').on('submit', submitForm);
+
+  // Warehouse search filter
+  $('#whsQ').on('input', function () {
+    const q = $(this).val().toLowerCase();
+    $('#whsBody tr').each(function () { $(this).toggle(!q || $(this).text().toLowerCase().includes(q)); });
+  });
+
+  loadLookups();
+});
+
+/* ═══════════════════════════════════════════════════════════════════
+   LOOKUP DATA
+═══════════════════════════════════════════════════════════════════ */
+async function loadLookups() {
+  try {
+    const [vr, wr, pr] = await Promise.all([
+      fetch('/api/vat-groups').then(r => r.json()),
+      fetch('/api/warehouses').then(r => r.json()),
+      fetch('/api/price-lists').then(r => r.json()),
+    ]);
+    _vatGroups  = vr.value || [];
+    _warehouses = wr.value || [];
+    _priceLists = pr.value || [];
+
+    // Populate WHS modal body
+    const $wb = $('#whsBody').empty();
+    if (_warehouses.length) {
+      _warehouses.forEach(w => {
+        $wb.append(`
+          <tr style="cursor:pointer;" data-code="${U.esc(w.WarehouseCode)}" data-name="${U.esc(w.WarehouseName)}">
+            <td class="ps-3"><span class="cp cp-b" style="font-size:11px;">${U.esc(w.WarehouseCode)}</span></td>
+            <td style="font-size:12px;">${U.esc(w.WarehouseName)}</td>
+          </tr>`);
+      });
+    } else {
+      $wb.append('<tr><td colspan="2" class="text-center text-muted py-3">No warehouses found</td></tr>');
+    }
+
+    // Warehouse row click
+    $('#whsBody').on('click', 'tr', function () {
+      if (_whsTarget === null) return;
+      const code = $(this).data('code');
+      const name = $(this).data('name');
+      $(`#linesBody tr[data-key="${_whsTarget}"]`).find('.l-whs').val(code).attr('title', name);
+      bootstrap.Modal.getInstance(document.getElementById('modalWhs')).hide();
+      _whsTarget = null;
+    });
+  } catch (e) {
+    console.error('loadLookups', e);
+  }
+}
+
+function _vatOptions(sel) {
+  return _vatGroups.map(v =>
+    `<option value="${U.esc(v.Code)}" data-rate="${v.Rate}" ${v.Code === sel ? 'selected' : ''}>
+       ${U.esc(v.Name)} (${v.Rate}%)
+     </option>`
+  ).join('');
+}
+
+function _plOptions(sel) {
+  return _priceLists.map(p =>
+    `<option value="${p.PriceListNo}" ${String(p.PriceListNo) === String(sel) ? 'selected' : ''}>
+       ${U.esc(p.PriceListName)}
+     </option>`
+  ).join('');
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   CUSTOMER MODAL
+═══════════════════════════════════════════════════════════════════ */
+const CustomerModal = (() => {
+  let _dt, _bs, _ready = false;
+
+  function _lazyInit() {
+    if (_ready) return;
+    _ready = true;
+    _dt = $('#dtCust').DataTable({
+      pageLength: 15, searching: true, ordering: true,
+      dom: 't<"d-flex justify-content-between px-3 py-2"ip>',
+      language: {
+        emptyTable:  _noData('people', 'No customers loaded'),
+        zeroRecords: _noData('search', 'No customers match'),
+        info: '_START_–_END_ of _TOTAL_', paginate:{previous:'‹',next:'›'},
+      },
+    });
+    $('#dtCustBody').on('click', 'tr', function () {
+      const $r = $(this);
+      _populate({
+        CardCode:   $r.data('code'),
+        CardName:   $r.data('name'),
+        Address:    $r.data('addr'),
+        LicTradNum: $r.data('tin'),
+        Phone1:     $r.data('phone'),
+        Balance:    $r.data('balance'),
+        SlpCode:    $r.data('slp-code'),
+        SlpName:    $r.data('slp-name'),
+      });
+      _bs.hide();
+    });
+    let _t;
+    $('#custQ').on('input', function () {
+      clearTimeout(_t);
+      _t = setTimeout(() => { _dt.search($(this).val()).draw(); _info(); }, 280);
+    }).on('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); _dt.search($('#custQ').val()).draw(); }
+    });
+    $('#btnCustSrch').on('click', () => { _dt.search($('#custQ').val()).draw(); _info(); });
+    document.getElementById('modalCust').addEventListener('shown.bs.modal', () => { $('#custQ').focus(); _info(); });
+  }
+
+  function _populate(c) {
+    $('#fCode').val(U.str(c.CardCode));
+    $('#fName').val(U.str(c.CardName));
+    $('#fAddr').val(U.str(c.Address));
+    $('#fTin').val(U.str(c.LicTradNum));
+    $('#fPhone').val(U.str(c.Phone1));
+    $('#fBalance').val(U.str(c.Balance));
+    if (c.SlpCode) { $('#fSlpCode').val(c.SlpCode); $('#fSalesPerson').val(U.str(c.SlpName)); }
+    $('#custBadge').fadeIn(200);
+    $('#fCode').addClass('border-success');
+    setTimeout(() => $('#fCode').removeClass('border-success'), 1600);
+    toast(`<b>${U.esc(c.CardName || c.CardCode)}</b> selected`, 'success');
+  }
+
+  function _info() {
+    if (!_dt) return;
+    const i = _dt.page.info();
+    $('#custInfo').text(`${i.recordsDisplay} of ${i.recordsTotal} customer(s)`);
+  }
+
+  return {
+    init() { _bs = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalCust')); },
+    open() { _lazyInit(); _bs.show(); },
+  };
+})();
+
+/* ═══════════════════════════════════════════════════════════════════
+   ITEM MODAL
+═══════════════════════════════════════════════════════════════════ */
+const ItemModal = (() => {
+  let _dt, _bs, _ready = false, _tk = null;
+
+  function _lazyInit() {
+    if (_ready) return;
+    _ready = true;
+    _dt = $('#dtItem').DataTable({
+      pageLength: 15, searching: true, ordering: true,
+      dom: 't<"d-flex justify-content-between px-3 py-2"ip>',
+      language: {
+        emptyTable:  _noData('boxes',  'No items loaded'),
+        zeroRecords: _noData('search', 'No items match'),
+        info: '_START_–_END_ of _TOTAL_', paginate:{previous:'‹',next:'›'},
+      },
+    });
+    $('#dtItemBody').on('click', 'tr', async function () {
+      const code = $(this).data('code');
+      const name = $(this).data('name');
+      _bs.hide();
+      if (_tk !== null) {
+        // Fill existing row
+        await _fetchAndApply(_tk, code, name);
+      } else {
+        // Add new row then fill
+        const k = LineManager.addRow({ ItemCode: code, ItemDescription: name });
+        await _fetchAndApply(k, code, name);
+      }
+      _tk = null;
+    });
+    let _t;
+    $('#itemQ').on('input', function () {
+      clearTimeout(_t);
+      _t = setTimeout(() => { _dt.search($(this).val()).draw(); _info(); }, 280);
+    }).on('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); _dt.search($('#itemQ').val()).draw(); }
+    });
+    $('#btnItemSrch').on('click', () => { _dt.search($('#itemQ').val()).draw(); _info(); });
+    document.getElementById('modalItem').addEventListener('shown.bs.modal', () => { $('#itemQ').focus(); _info(); });
+  }
+
+  async function _fetchAndApply(key, code, name) {
+    try {
+      const res = await fetch(`/api/items/${encodeURIComponent(code)}`);
+      if (!res.ok) return;
+      const item = await res.json();
+      LineManager.applyItemDetail(key, item);
+    } catch (e) {
+      console.error('item detail fetch error', e);
+    }
+  }
+
+  function _info() {
+    if (!_dt) return;
+    const i = _dt.page.info();
+    $('#itemInfo').text(`${i.recordsDisplay} item(s)`);
+  }
+
+  return {
+    init() { _bs = bootstrap.Modal.getOrCreateInstance(document.getElementById('modalItem')); },
+    open(targetKey = null) { _tk = targetKey; _lazyInit(); _bs.show(); },
+  };
+})();
+
+/* ═══════════════════════════════════════════════════════════════════
+   LINE MANAGER
+═══════════════════════════════════════════════════════════════════ */
+const LineManager = (() => {
+
+  function addRow(item = {}) {
+    const k    = _lineKey++;
+    const code = U.str(item.ItemCode, '');
+    const desc = U.str(item.ItemDescription, '');
+
+    const $tr = $(`
+      <tr class="so-ln" data-key="${k}">
+
+        <!-- # -->
+        <td class="text-muted text-center rn" style="width:32px;"></td>
+
+        <!-- Item Code -->
+        <td>
+          <div class="input-group input-group-sm">
+            <input type="text" name="ItemCode[]"
+                   class="form-control font-monospace l-code"
+                   value="${U.esc(code)}" placeholder="Code" required>
+            <button type="button" class="btn btn-outline-secondary py-0 px-2 btn-row-srch"
+                    data-key="${k}" title="Browse items">
+              <i class="bi bi-search" style="font-size:10px;"></i>
+            </button>
+          </div>
+        </td>
+
+        <!-- Description -->
+        <td>
+          <input type="text" name="Dscription[]"
+                 class="form-control form-control-sm l-desc"
+                 value="${U.esc(desc)}" placeholder="Description">
+        </td>
+
+        <!-- Qty -->
+        <td>
+          <input type="number" name="Quantity[]"
+                 class="form-control form-control-sm text-end l-qty"
+                 value="1" min="0.0001" step="0.0001" required style="width:68px;">
+        </td>
+
+        <!-- UoM -->
+        <td>
+          <input type="text" name="UomCode[]"
+                 class="form-control form-control-sm text-center l-uom f-ro"
+                 value="" placeholder="PCS" style="width:56px;" readonly>
+        </td>
+
+        <!-- Price List -->
+        <td>
+          <select name="PriceList[]" class="form-control form-control-sm l-pricelist">
+            <option value="">— select —</option>
+            ${_plOptions('')}
+          </select>
+        </td>
+
+        <!-- Tax Code (VatGroup) -->
+        <td>
+          <select name="VatGroup[]" class="form-control form-control-sm l-vat">
+            <option value="">— select —</option>
+            ${_vatOptions('')}
+          </select>
+        </td>
+
+        <!-- Warehouse -->
+        <td>
+          <div class="input-group input-group-sm">
+            <input type="text" name="WarehouseCode[]"
+                   class="form-control font-monospace text-center l-whs f-ro"
+                   value="" placeholder="WHS" style="width:72px;" readonly>
+            <button type="button" class="btn btn-outline-secondary py-0 px-1 btn-whs"
+                    data-key="${k}" title="Select warehouse">
+              <i class="bi bi-building" style="font-size:10px;"></i>
+            </button>
+          </div>
+        </td>
+
+        <!-- Unit Price (read-only, from SAP price list) -->
+        <td>
+          <input type="text" name="UnitPrice[]"
+                 class="form-control form-control-sm text-end l-price f-ro"
+                 value="0.00" readonly
+                 title="Price from selected price list (read-only)">
+        </td>
+
+        <!-- Override Price (editable) -->
+        <td>
+          <input type="text" name="OverridePrice[]"
+                 class="form-control form-control-sm text-end l-override"
+                 value="0.00"
+                 title="Override this price (default = unit price)">
+        </td>
+
+        <!-- Line Total -->
+        <td>
+          <input type="text" name="LineTotal[]"
+                 class="form-control form-control-sm text-end l-linetotal f-ro"
+                 value="0.00" readonly>
+        </td>
+
+        <!-- Gross Total (line total + VAT) -->
+        <td>
+          <input type="text" name="GrossTotal[]"
+                 class="form-control form-control-sm text-end l-gross f-ro"
+                 value="0.00" readonly>
+        </td>
+
+        <!-- Remarks -->
+        <td>
+          <input type="text" name="FreeTxt[]"
+                 class="form-control form-control-sm l-freetxt"
+                 value="" placeholder="Remarks">
+        </td>
+
+        <!-- Remove -->
+        <td class="text-center">
+          <button type="button" class="btn btn-sm btn-outline-danger p-0 px-1 btn-row-rm"
+                  title="Remove line" style="line-height:1;">
+            <i class="bi bi-x-lg" style="font-size:11px;"></i>
+          </button>
+        </td>
+
+      </tr>`);
+
+    /* ── Row events ── */
+
+    // Qty / Override price typed → recalc row
+    $tr.on('input', '.l-qty, .l-override', () => _recalcRow($tr));
+
+    // VAT changed → recalc row
+    $tr.on('change', '.l-vat', () => _recalcRow($tr));
+
+    // ── PRICE LIST changed ──
+    // Look up Unit Price from cached ItemPrices for this row's item code
+    $tr.on('change', '.l-pricelist', async function () {
+      const code = $tr.find('.l-code').val().trim();
+      const plNo = $(this).val();
+      if (!code || !plNo) return;
+      const price = await _priceFromList(code, plNo);
+      $tr.find('.l-price').val(U.fmt(price));
+      $tr.find('.l-override').val(U.fmt(price));
+      _recalcRow($tr);
+    });
+
+    // Item code manually typed then blurred → fetch detail
+    $tr.on('blur', '.l-code', async function () {
+      const code = $(this).val().trim();
+      if (!code) return;
+      try {
+        const res  = await fetch(`/api/items/${encodeURIComponent(code)}`);
+        if (!res.ok) return;
+        const item = await res.json();
+        applyItemDetail(k, item);
+      } catch (_) {}
+    });
+
+    // Search button
+    $tr.on('click', '.btn-row-srch', function () {
+      ItemModal.open(parseInt($(this).data('key')));
+    });
+
+    // Warehouse button
+    $tr.on('click', '.btn-whs', function () {
+      _whsTarget = parseInt($(this).data('key'));
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('modalWhs')).show();
+    });
+
+    // Remove
+    $tr.on('click', '.btn-row-rm', () => {
+      $tr.fadeOut(130, () => { $tr.remove(); _syncUI(); recalcAll(); });
+    });
+
+    // Override Price: strip commas on focus, format on blur
+    $tr.on('focus', '.l-override', function () {
+      $(this).val(U.parse($(this).val()) || '');
+    });
+    $tr.on('blur', '.l-override', function () {
+      $(this).val(U.fmt(U.parse($(this).val())));
+      _recalcRow($tr);
+    });
+
+    $('#linesBody').append($tr);
+    _syncUI();
+    _recalcRow($tr);
+    return k;
+  }
+
+  // Apply full item detail to a row (called after item is picked from modal or code blurred)
+  function applyItemDetail(key, item) {
+    const $tr = $(`#linesBody tr[data-key="${key}"]`);
+    if (!$tr.length) return;
+
+    if (item.ItemCode)  $tr.find('.l-code').val(item.ItemCode);
+    if (item.ItemName)  $tr.find('.l-desc').val(item.ItemName);
+    if (item.SalesUnit) $tr.find('.l-uom').val(item.SalesUnit);
+    if (item.DefaultWarehouse) $tr.find('.l-whs').val(item.DefaultWarehouse);
+
+    // Set VAT group
+    if (item.VATGroupCode) {
+      const $v = $tr.find('.l-vat');
+      if ($v.find(`option[value="${item.VATGroupCode}"]`).length)
+        $v.val(item.VATGroupCode);
+    }
+
+    // Set default price list
+    const defPL = String(item.PriceList || '');
+    if (defPL) {
+      const $pl = $tr.find('.l-pricelist');
+      if ($pl.find(`option[value="${defPL}"]`).length)
+        $pl.val(defPL);
+    }
+
+    // Find Unit Price from ItemPrices[] matching the selected price list
+    const selPL  = $tr.find('.l-pricelist').val() || defPL;
+    let price    = item.SalesPrice || 0;
+    if (item.ItemPrices && item.ItemPrices.length) {
+      const match = item.ItemPrices.find(p => String(p.PriceList) === String(selPL));
+      if (match && match.Price != null) price = match.Price;
+    }
+
+    $tr.find('.l-price').val(U.fmt(price));
+    $tr.find('.l-override').val(U.fmt(price));
+    _recalcRow($tr);
+  }
+
+  // Fetch price for a given item + price list number (uses /api/items/{code})
+  async function _priceFromList(itemCode, priceListNo) {
+    try {
+      const res  = await fetch(`/api/items/${encodeURIComponent(itemCode)}`);
+      if (!res.ok) return 0;
+      const item = await res.json();
+      if (item.ItemPrices && item.ItemPrices.length) {
+        const match = item.ItemPrices.find(p => String(p.PriceList) === String(priceListNo));
+        if (match && match.Price != null) return match.Price;
+      }
+      return item.SalesPrice || 0;
+    } catch (_) {
+      return 0;
+    }
+  }
+
+  function _recalcRow($tr) {
+    const qty      = U.num($tr.find('.l-qty').val(), 0);
+    const override = U.parse($tr.find('.l-override').val());
+    const vatRate  = U.num($tr.find('.l-vat').find(':selected').data('rate'), 0);
+
+    const lineTotal = qty * override;
+    const vatAmt    = lineTotal * (vatRate / 100);
+    const gross     = lineTotal + vatAmt;
+
+    $tr.find('.l-linetotal').val(U.fmt(lineTotal));
+    $tr.find('.l-gross').val(U.fmt(gross));
+
+    recalcAll();
+  }
+
+  function _syncUI() {
+    const n  = $('#linesBody tr.so-ln').length;
+    const pl = n === 1 ? 'item' : 'items';
+    $('#linesEmpty').toggle(n === 0);
+    $('#linesWrap').toggle(n > 0);
+    $('#linesFoot').toggleClass('d-none', n === 0);
+    $('#lineCnt').text(`${n} ${pl}`);
+    $('#ftCnt').text(`${n} ${pl} · `);
+    $('#sumCnt').text(n);
+    $('#linesBody tr.so-ln').each((i, el) => $(el).find('.rn').text(i + 1));
+  }
+
+  return { addRow, applyItemDetail };
+})();
+
+/* ═══════════════════════════════════════════════════════════════════
+   GLOBAL RECALC
+═══════════════════════════════════════════════════════════════════ */
+function recalcAll() {
+  let subtotal = 0, vatTotal = 0;
+
+  $('#linesBody tr.so-ln').each(function () {
+    const $tr      = $(this);
+    const qty      = U.num($tr.find('.l-qty').val(), 0);
+    const override = U.parse($tr.find('.l-override').val());
+    const vatRate  = U.num($tr.find('.l-vat').find(':selected').data('rate'), 0);
+    const lineTotal = qty * override;
+    subtotal  += lineTotal;
+    vatTotal  += lineTotal * (vatRate / 100);
+  });
+
+  let discount = 0;
+  const pct = U.num($('#fDiscPct').val(), 0);
+  const amt = U.num($('#fDiscAmt').val(), 0);
+  if (pct > 0)      discount = subtotal * (pct / 100);
+  else if (amt > 0) discount = amt;
+
+  const docTotal = subtotal + vatTotal - discount;
+
+  $('#ftTotal').text(U.cur(subtotal));
+  $('#sumSub').text(U.cur(subtotal));
+  $('#sumVat').text(U.cur(vatTotal));
+  $('#sumDisc').text(`– ${U.cur(discount)}`);
+  $('#sumTotal').text(U.cur(docTotal));
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   FORM SUBMIT
+═══════════════════════════════════════════════════════════════════ */
+async function submitForm(e) {
+  e.preventDefault();
+
+  if (!$('#fCode').val().trim()) {
+    toast('Please select a customer first.', 'danger');
+    CustomerModal.open();
+    return;
+  }
+  if (!$('#linesBody tr.so-ln').length) {
+    toast('Please add at least one item line.', 'danger');
+    return;
+  }
+  if (!e.target.checkValidity()) {
+    e.target.classList.add('was-validated');
+    return;
+  }
+
+  const lines = [];
+  $('#linesBody tr.so-ln').each(function () {
+    const $tr = $(this);
+    lines.push({
+      ItemCode:      $tr.find('[name="ItemCode[]"]').val().trim(),
+      Dscription:    $tr.find('[name="Dscription[]"]').val().trim(),
+      Quantity:      U.num($tr.find('[name="Quantity[]"]').val()) || 1,
+      UomCode:       $tr.find('[name="UomCode[]"]').val().trim(),
+      PriceList:     $tr.find('[name="PriceList[]"]').val().trim(),
+      VatGroup:      $tr.find('[name="VatGroup[]"]').val().trim(),
+      WarehouseCode: $tr.find('[name="WarehouseCode[]"]').val().trim(),
+      UnitPrice:     U.parse($tr.find('[name="UnitPrice[]"]').val()),
+      Price:         U.parse($tr.find('[name="OverridePrice[]"]').val()),
+      LineTotal:     U.parse($tr.find('[name="LineTotal[]"]').val()),
+      GrossTotal:    U.parse($tr.find('[name="GrossTotal[]"]').val()),
+      FreeTxt:       $tr.find('[name="FreeTxt[]"]').val().trim(),
+    });
+  });
+
+  const spRaw  = $('#fSlpCode').val().trim();
+  const spCode = spRaw ? parseInt(spRaw, 10) : undefined;
+
+  const pctD = U.num($('#fDiscPct').val(), 0);
+  const amtD = U.num($('#fDiscAmt').val(), 0);
+
+  const numAtCard = $('#fNumAtCard').val().trim();
+  const payload = {
+    CardCode:      $('#fCode').val().trim(),
+    CardName:      $('#fName').val().trim(),
+    DocDate:       $('#fDocDate').val(),
+    DocDueDate:    $('#fDocDueDate').val(),
+    Comments:      $('[name=Comments]').val().trim(),
+    DocumentLines: lines,
+  };
+  if (numAtCard) payload.NumAtCard = numAtCard;
+  if (spCode && !isNaN(spCode))  payload.SalesPersonCode = spCode;
+  if (pctD > 0)                  payload.DiscountPercent  = pctD;
+  else if (amtD > 0)             payload.DiscountAmount   = amtD;
+
+  const $btn = $('#btnSubmit').prop('disabled', true)
+    .html('<span class="spinner-border spinner-border-sm me-2"></span>Creating…');
+
+  try {
+    const res  = await fetch('/api/orders', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify(payload),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      toast(data.error || 'SAP returned an error.', 'danger');
+      $btn.prop('disabled', false)
+          .html('<i class="bi bi-check-circle-fill me-1"></i>Create Sales Order');
+      return;
+    }
+    toast(`Sales Order <b>#${data.DocNum || data.DocEntry}</b> created successfully!`, 'success');
+    setTimeout(() => { window.location.href = `/orders/${data.DocEntry}`; }, 1300);
+  } catch (err) {
+    toast('Network error — please try again.', 'danger');
+    $btn.prop('disabled', false)
+        .html('<i class="bi bi-check-circle-fill me-1"></i>Create Sales Order');
+  }
+}
+
+/* ═══════════════════════════════════════════════════════════════════
+   TOAST  (same pattern as pick-and-pack)
+═══════════════════════════════════════════════════════════════════ */
+function toast(msg, type = 'info') {
+  const id  = `t${Date.now()}`;
+  const map = { success: 'text-bg-success', danger: 'text-bg-danger', warning: 'text-bg-warning', info: 'text-bg-primary' };
+  $('#soToasts').append(`
+    <div id="${id}" class="toast align-items-center ${map[type] || 'text-bg-primary'} border-0 show"
+         role="alert" style="font-size:13px;">
+      <div class="d-flex">
+        <div class="toast-body">${msg}</div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast"></button>
+      </div>
+    </div>`);
+  setTimeout(() => $(`#${id}`).remove(), 5000);
+}
 </script>
-<script src="/static/js/orders/create_sales_order.js"></script>
 {% endblock %}

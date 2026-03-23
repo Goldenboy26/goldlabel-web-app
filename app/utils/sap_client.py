@@ -1,29 +1,59 @@
-"""
-SAP B1 Service Layer API Client
-"""
-from typing import Optional, Dict, Any
+from typing import Optional, Dict, Any, List
 import threading
 import requests
 import logging
+import json as _json
+import time
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
-from fastapi.responses import JSONResponse
+import urllib3
 
 from app.core.config import settings
-from app.core.security import verify_token
-from app.utils.get_data_to_list import get_data_to_list
 
+urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 logger = logging.getLogger(__name__)
-TIMEOUT = 120
 
-# if not settings.DEBUG and not settings.SAP_VERIFY_SSL:
-    # logger.warning("SAP_VERIFY_SSL is False: SSL verification is disabled - this is insecure in production")
+TIMEOUT = 60
 
-SELECT_ORDERS = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal,DocStatus"
-SELECT_DELIVERIES = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal,DocStatus"
+# ── Simple in-process cache (TTL = 60 s) ──────────────────────────────────
+# SAP Service Layer is the bottleneck — avoid hammering it on every page load.
+# Cache is keyed by (method_name, args).  Call sap_client.invalidate_cache()
+# after any write operation (create/update/close) to force a fresh fetch.
+_CACHE_TTL = 60          # seconds
+_cache: Dict[str, Any]  = {}   # key → (expires_at, data)
+_cache_lock = threading.Lock()
+
+
+def _cache_get(key: str):
+    with _cache_lock:
+        entry = _cache.get(key)
+        if entry and time.time() < entry[0]:
+            return entry[1]
+        return None
+
+
+def _cache_set(key: str, data: Any):
+    with _cache_lock:
+        _cache[key] = (time.time() + _CACHE_TTL, data)
+
+
+def _cache_clear(prefix: str = ""):
+    with _cache_lock:
+        if prefix:
+            keys = [k for k in _cache if k.startswith(prefix)]
+            for k in keys:
+                del _cache[k]
+        else:
+            _cache.clear()
+
+SELECT_ORDERS = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal,DocumentStatus"
+SELECT_DELIVERIES = "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal,DocumentStatus"
 
 
 class SAPClient:
+    """
+    Thread-safe SAP B1 Service Layer client.
+    """
     _lock = threading.Lock()
 
     def __init__(self):
@@ -32,373 +62,405 @@ class SAPClient:
         self.password = settings.SAP_PASSWORD
         self.companydb = settings.SAP_COMPANYDB
         self.verify_ssl = False
-        self.session: Optional[requests.Session] = requests.Session()
-        self.session_id: str = ""
+        self.session: Optional[requests.Session] = None
         self.is_authenticated = False
-        self.next_link = ""
         self._setup_session()
 
+    # ──────────────────────────────────────────────
+    # Session Management
+    # ──────────────────────────────────────────────
+
     def _setup_session(self):
-        if self.session is None:
-            self.session = requests.Session()
-            retries = Retry(
-                total=3,
-                backoff_factor=0.5,
-                status_forcelist=[500, 502, 503, 504],
-                allowed_methods=["GET", "POST", "PATCH"]
-            )
-            adapter = HTTPAdapter(max_retries=retries)
-            self.session.mount("https://", adapter)
-            self.session.mount("http://", adapter)
-            self.session.verify = False
-            self.session.headers.update({"Content-Type": "application/json"})
-
-
+        self.session = requests.Session()
+        retries = Retry(
+            total=3,
+            backoff_factor=0.5,
+            status_forcelist=[500, 502, 503, 504],
+            allowed_methods=["GET", "POST", "PATCH", "DELETE"]
+        )
+        adapter = HTTPAdapter(max_retries=retries)
+        self.session.mount("https://", adapter)
+        self.session.mount("http://", adapter)
+        self.session.verify = self.verify_ssl
+        self.session.headers.update({"Content-Type": "application/json"})
 
     def login(self) -> bool:
         with self._lock:
             try:
                 self._setup_session()
-                retries = Retry(total=3, backoff_factor=0.3, status_forcelist=[500, 502, 503, 504], allowed_methods=["POST", "GET"])
-                adapter = HTTPAdapter(max_retries=retries)
-                self.session.mount("https://", adapter)
-                self.session.mount("http://", adapter)
-
-                login_url = f"{self.base_url}/Login"
-                login_payload = {
-                    "CompanyDB": self.companydb,
-                    "UserName": self.username,
-                    "Password": self.password,
-                }
                 response = self.session.post(
-                    login_url,
-                    json=login_payload,
-                    verify=False,
+                    f"{self.base_url}/Login",
+                    json={
+                        "CompanyDB": self.companydb,
+                        "UserName": self.username,
+                        "Password": self.password,
+                    },
                     timeout=TIMEOUT
                 )
                 if response.status_code == 200:
                     data = response.json()
-                    self.session_id = data["SessionId"]
-                    self.session.headers.update({
-                        "Cookie": f"B1SESSION={self.session_id}"
-                    })
+                    session_id = data.get("SessionId", "")
+                    if session_id:
+                        self.session.cookies.set("B1SESSION", session_id)
                     self.is_authenticated = True
+                    logger.info("SAP login successful")
                     return True
-                # elif response.status_code == 401:
-                #     logger.warning("Session expired. Re-authenticating...")
-                #     self.is_authenticated = True
-                #     self._setup_session()
-                #     return True
-                else:
-                    self.is_authenticated = False
-                    logger.debug("SAP login failed: status=%s, body=%s", response.status_code, response.text)
-                    return False
-            except requests.RequestException as e:
-                # print('REQUEST')
+                logger.warning("SAP login failed: %s %s", response.status_code, response.text[:200])
                 self.is_authenticated = False
-                logger.exception("SAP login request failed: %s", e)
                 return False
             except Exception as e:
-                # print('UNEXPECT')
+                logger.exception("SAP login error: %s", e)
                 self.is_authenticated = False
-                logger.exception("Unexpected error during SAP login: %s", e)
                 return False
-
-        self.is_authenticated = False
-        return False
-
-    def ensure_session(self) -> bool:
-        if self.session is None:
-            self._setup_session()
-
-        if not self.is_authenticated:
-            return self.login()
-
-        return True
 
     def logout(self) -> bool:
         try:
             if self.session and self.is_authenticated:
-                logout_url = f"{self.base_url}/Logout"
-                try:
-                    self.session.post(logout_url, verify=False, timeout=TIMEOUT)
-                except requests.RequestException:
-                    logger.exception("Failed to cleanly logout from SAP Service Layer")
+                self.session.post(f"{self.base_url}/Logout", timeout=TIMEOUT)
                 self.is_authenticated = False
                 self.session = None
-            return True
-        except Exception as e:
-            logger.exception("Unexpected error during SAP logout: %s", e)
-            return False
+        except Exception:
+            pass
+        return True
 
-    # def execute_sql_view(self, view_name: str, params: Optional[Dict] = None) -> Optional[Dict]:
-    #     """Execute a SQL View and return results."""
-    #     if not self.is_authenticated:
-    #         if not self.login():
-    #             return None
-    #
-    #     try:
-    #         exec_url = f"{self.base_url}/SQLViews('{view_name}')/Expose"
-    #         response = self.session.post(exec_url, verify=self.verify_ssl, timeout=TIMEOUT)
-    #
-    #         if response.status_code == 204:
-    #             # Get data from the exposed view
-    #             data_url = f"{self.base_url}/view.svc/{view_name}"
-    #             data_response = self.session.get(data_url, verify=self.verify_ssl, timeout=TIMEOUT)
-    #
-    #             if data_response.status_code == 200:
-    #                 return data_response.json()
-    #
-    #         logger.debug("SQL view expose/get failed for %s: %s", view_name, getattr(response, 'status_code', 'no-response'))
-    #         return None
-    #     except requests.RequestException as e:
-    #         logger.exception("SAP SQL view request failed: %s", e)
-    #         return None
-    #     except Exception as e:
-    #         logger.exception("Unexpected error in execute_sql_view: %s", e)
-    #         return None
+    def ensure_authenticated(self) -> bool:
+        if not self.is_authenticated:
+            return self.login()
+        return True
 
-    def get_orders(self, top: int = 10, skip: int = 0) -> Optional[Dict]:
-        self.ensure_session()
+    # ──────────────────────────────────────────────
+    # Core HTTP helpers
+    # ──────────────────────────────────────────────
 
-        try:
-            self.login()
-            orders_url = f"{self.base_url}/Orders?$top={top}&$skip={skip}"
-            response = self.session.get(orders_url, verify=False, timeout=TIMEOUT)
-
-            if response.status_code == 200:
-                return response.json()
-            logger.debug("Get orders failed: status=%s", response.status_code)
+    def _get(self, path: str, params: Optional[Dict] = None) -> Optional[requests.Response]:
+        if not self.ensure_authenticated():
             return None
+        try:
+            url = f"{self.base_url}/{path.lstrip('/')}"
+            resp = self.session.get(url, params=params, timeout=TIMEOUT)
+            if resp.status_code == 401:
+                logger.info("Session expired, re-logging in…")
+                self.is_authenticated = False
+                if self.login():
+                    resp = self.session.get(url, params=params, timeout=TIMEOUT)
+            return resp
         except requests.RequestException as e:
-            logger.exception("Get orders request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting orders: %s", e)
+            logger.exception("SAP GET %s failed: %s", path, e)
             return None
 
+    def _post(self, path: str, payload: Dict) -> Optional[requests.Response]:
+        if not self.ensure_authenticated():
+            return None
+        try:
+            url = f"{self.base_url}/{path.lstrip('/')}"
+            resp = self.session.post(url, json=payload, timeout=TIMEOUT)
+            if resp.status_code == 401:
+                self.is_authenticated = False
+                if self.login():
+                    resp = self.session.post(url, json=payload, timeout=TIMEOUT)
+            return resp
+        except requests.RequestException as e:
+            logger.exception("SAP POST %s failed: %s", path, e)
+            return None
 
-    def get_items(self, top: int = 10_000) -> Optional[Dict]:
-        self.ensure_session()
+    def _patch(self, path: str, payload: Dict) -> Optional[requests.Response]:
+        if not self.ensure_authenticated():
+            return None
+        try:
+            url = f"{self.base_url}/{path.lstrip('/')}"
+            resp = self.session.patch(url, json=payload, timeout=TIMEOUT)
+            if resp.status_code == 401:
+                self.is_authenticated = False
+                if self.login():
+                    resp = self.session.patch(url, json=payload, timeout=TIMEOUT)
+            return resp
+        except requests.RequestException as e:
+            logger.exception("SAP PATCH %s failed: %s", path, e)
+            return None
+
+    def _fetch_all(self, endpoint: str, select: str = "", extra_params: Optional[Dict] = None, top: int = 100) -> List[Dict]:
+        results = []
+        if not self.ensure_authenticated():
+            return results
+
+        url = f"{self.base_url}/{endpoint.lstrip('/')}"
+        params: Dict = {"$top": top}
+        if select:
+            params["$select"] = select
+        if extra_params:
+            params.update(extra_params)
 
         try:
-            listOfItems = []
-
-            url = f"{self.base_url}/Items"
-
             while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
+                if params:
+                    resp = self.session.get(url, params=params, timeout=TIMEOUT)
+                    params = None
+                else:
+                    resp = self.session.get(url, timeout=TIMEOUT)
 
-                if response.status_code != 200:
-                    logger.debug("Get PickLists failed: status=%s", response.status_code)
+                if resp.status_code == 401:
+                    self.is_authenticated = False
+                    if not self.login():
+                        break
+                    continue
+
+                if resp.status_code != 200:
+                    logger.warning("_fetch_all %s → %s %s", endpoint, resp.status_code, resp.text[:200])
                     break
 
-                data = response.json()
+                data = resp.json()
+                results.extend(data.get("value", []))
 
-                listOfItems.extend(data.get("value", []))
+                next_link = data.get("@odata.nextLink")
+                if next_link:
+                    # SAP SL v2 may return percent-encoded nextLinks (e.g. %24skip instead of $skip)
+                    # which SAP then ignores as query params, causing the same page to be returned
+                    # repeatedly.  urllib.parse.unquote fixes this.
+                    import urllib.parse
+                    next_link = urllib.parse.unquote(next_link)
+                    url = next_link if next_link.startswith("http") else f"{self.base_url}/{next_link.lstrip('/')}"
+                else:
+                    url = None
 
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return listOfItems
-        except requests.RequestException as e:
-            logger.exception("Get items request failed: %s", e)
-            return None
         except Exception as e:
-            logger.exception("Unexpected error getting items: %s", e)
-            return None
+            logger.exception("_fetch_all %s error: %s", endpoint, e)
 
+        return results
 
     # ══════════════════════════════════════════════════════
-    # Meta Data
+    # Sales Orders
     # ══════════════════════════════════════════════════════
 
-    def get_metadata(self):
-        if not self.is_authenticated:
-            self.login()
+    def get_all_sales_orders(self, top: int = 2000) -> List[Dict]:
+        # OPTIMIZATION: wrap in 60-second cache — SAP SL is slow; avoid
+        # re-fetching on every page load.
+        cache_key = f"all_sales_orders:{top}"
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            logger.debug("get_all_sales_orders → cache hit (%d records)", len(cached))
+            return cached
 
-        resp = self.session.get(f"{self.base_url}/$metadata", verify=False, timeout=TIMEOUT)
+        data = self._fetch_all(
+            "Orders",
+            select=SELECT_ORDERS,
+            extra_params={"$orderby": "DocEntry desc"},
+            top=top,
+        )
+        _cache_set(cache_key, data)
+        return data
 
-        if resp.status_code == 200:
-            return resp.text
+    def get_open_orders_no_picklist(self) -> List[Dict]:
+        """
+        Open Sales Orders that have NO pick list of any status assigned to them.
+        Used by the Sales Orders page to show orders still waiting to be picked.
 
+        Strategy:
+          1. Fetch all open orders (DocumentStatus = bost_Open).
+          2. Fetch ALL pick lists (without $select — PickListsLines is a nav prop),
+             collect every OrderEntry they reference.
+          3. Return only orders whose DocEntry is NOT in the picklist set.
+
+        OPTIMIZATION: both calls are cached for 60 s.
+        """
+        cache_key = "open_orders_no_picklist"
+        cached = _cache_get(cache_key)
+        if cached is not None:
+            logger.debug("get_open_orders_no_picklist → cache hit (%d records)", len(cached))
+            return cached
+
+        # 1. All open orders — only the columns the list page needs
+        orders = self._fetch_all(
+            "Orders",
+            select=SELECT_ORDERS,
+            extra_params={
+                "$filter": "DocumentStatus eq 'bost_Open'",
+                "$orderby": "DocEntry desc",
+            },
+            top=2000,
+        )
+
+        # 2. All pick list order references (any status).
+        # PickListsLines is a navigation property — MUST NOT be in $select.
+        pick_lists = self._fetch_all("PickLists", top=500)
+
+        picked_order_entries: set = set()
+        for pl in pick_lists:
+            for ln in pl.get("PickListsLines", []):
+                oe = ln.get("OrderEntry")
+                if oe is not None:
+                    picked_order_entries.add(int(oe))
+
+        # 3. Filter out orders already in a pick list
+        result = [o for o in orders if int(o.get("DocEntry", -1)) not in picked_order_entries]
+        _cache_set(cache_key, result)
+        return result
+
+    """
+    FIXED get_open_orders() — drop-in replacement for sap_client.py
+    ================================================================
+
+    ROOT CAUSE (why it returns nothing):
+    ─────────────────────────────────────
+    _fetch_all() is called with:
+
+        select="DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocumentLines"
+
+    SAP B1 Service Layer treats DocumentLines as a *navigation property*,
+    not a plain scalar field. When you list it in $select, SAP silently
+    ignores it and returns  DocumentLines: []  on every order.
+
+    Step 3 of get_open_orders then evaluates every line, finds an empty
+    list, skips every order, and the method returns [].
+
+    THE FIX — one argument removed:
+    ─────────────────────────────────────
+    Remove  select=  from the _fetch_all() call.
+    When $select is absent, SAP returns the full document including real
+    DocumentLines data.
+
+    SECONDARY FIX:
+    ─────────────────────────────────────
+    top=200 raised to top=2000 (fewer round-trips for typical datasets).
+    """
+
+    # Paste this entire method into sap_client.py, replacing the existing
+    # get_open_orders() from line 212 to line 317.
+
+    def get_open_orders(self, page: int = 1, page_size: int = 50) -> Dict:
+        # ── 1. Fetch ALL open Sales Orders ──────────────────────────────
+        # FIX: No select= argument.
+        # DocumentLines is a navigation property. Listing it in $select
+        # causes SAP to return DocumentLines: [] silently — so every order
+        # appears to have no lines and gets dropped.
+        orders = self._fetch_all(
+            "Orders",
+            extra_params={
+                "$filter": "DocumentStatus eq 'bost_Open'",
+                "$orderby": "DocEntry desc",
+            },
+            top=2000,
+        )
+
+        # ── 2. Build released-qty map ────────────────────────────────────
+        released_map: Dict = {}
+        try:
+            # FIX: PickListsLines is a nav property — $select silently empties it.
+            # Use _fetch_all without $select, paginate fully.
+            pl_list = self._fetch_all(
+                "PickLists",
+                extra_params={"$filter": "Status eq 'ps_Released'"},
+                top=100,
+            )
+            if pl_list is not None:
+                for pl in pl_list:
+                    for ln in pl.get("PickListsLines", []):
+                        oe = ln.get("OrderEntry")
+                        rid = ln.get("OrderRowID")
+                        qty = float(ln.get("ReleasedQuantity") or 0)
+                        if oe is not None and rid is not None and qty > 0:
+                            key = (int(oe), int(rid))
+                            released_map[key] = released_map.get(key, 0.0) + qty
+        except Exception as e:
+            logger.warning("get_open_orders: could not build released map: %s", e)
+
+        # ── 3. Subtract reserved qty; drop fully-covered lines ───────────
+        pickable_orders: List[Dict] = []
+        for order in orders:
+            filtered_lines = []
+            for line in order.get("DocumentLines", []):
+                if line.get("LineStatus") and line["LineStatus"] != "bost_Open":
+                    continue
+
+                oe = order.get("DocEntry")
+                rid = line.get("LineNum")
+                original_open = float(line.get("OpenQuantity") or 0)
+
+                if oe is not None and rid is not None:
+                    reserved = released_map.get((int(oe), int(rid)), 0.0)
+                    adjusted = max(0.0, original_open - reserved)
+                    line["OpenQuantity"] = adjusted
+                    if adjusted <= 0:
+                        continue
+                elif original_open <= 0:
+                    continue
+
+                filtered_lines.append(line)
+
+            if not filtered_lines:
+                continue
+
+            order_copy = dict(order)
+            order_copy["DocumentLines"] = filtered_lines
+            pickable_orders.append(order_copy)
+
+        # ── 4. Flatten to (order, line) pairs for pagination ────────────
+        all_line_pairs: List[tuple] = []
+        for order in pickable_orders:
+            for line in order.get("DocumentLines", []):
+                all_line_pairs.append((order, line))
+
+        total_lines = len(all_line_pairs)
+        offset = (page - 1) * page_size
+        page_pairs = all_line_pairs[offset: offset + page_size]
+
+        # ── 5. Reconstruct compact order list for this page ──────────────
+        page_orders_map: Dict[int, Dict] = {}
+        for order, line in page_pairs:
+            entry = order["DocEntry"]
+            if entry not in page_orders_map:
+                page_orders_map[entry] = {
+                    k: v for k, v in order.items()
+                    if k != "DocumentLines"
+                }
+                page_orders_map[entry]["DocumentLines"] = []
+            page_orders_map[entry]["DocumentLines"].append(line)
+
+        return {
+            "orders": list(page_orders_map.values()),
+            "page": page,
+            "page_size": page_size,
+            "total_lines": total_lines,
+            "has_more": (offset + page_size) < total_lines,
+        }
+
+    def get_sales_order_by_id(self, doc_entry: int) -> Optional[Dict]:
+        resp = self._get(f"Orders({doc_entry})")
+        if resp and resp.status_code == 200:
+            return resp.json()
         return None
 
-    # ══════════════════════════════════════════════════════
-    # Sales Order
-    # ══════════════════════════════════════════════════════
-    def get_sales_orders(self, top: int = 1000) -> Optional[Dict]:
-        """Sample"""
-        if not self.is_authenticated:
-            if not self.login():
-                return None
-
-        try:
-            url = f"{self.base_url}/Orders?$filter=DocEntry eq 1"
-
-            response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-            if response.status_code == 200:
-                return response.json()
-            else:
-                return None
-
-        except requests.RequestException as e:
-            logger.exception("Get Sales Orders request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting Sales Orders: %s", e)
-            return None
-
-    def get_all_sales_orders(self, top: int = 10000, skip: int = 0) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.ensure_session()
-            if not self.login():
-                return None
-
-        listsOfDeliveries = []
-
-        try:
-            url = f"{self.base_url}/Orders?$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal&$top={top}"
-
-            while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-                if response.status_code != 200:
-                    logger.debug("Get Sales Orders failed: status=%s", response.status_code)
-                    break
-
-                data = response.json()
-
-                listsOfDeliveries.extend(data.get("value", []))
-
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return listsOfDeliveries
-
-        except requests.RequestException as e:
-            logger.exception("Get Sales Orders request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting delivery orders: %s", e)
-            return None
-
-    def get_sales_order_by_id(self, id: int = 0, increment = False, decrement = False, last = False, first = False) -> Optional[Dict]:
-        if not self.is_authenticated:
-            if not self.login():
-                return None
-
-        try:
-            if increment:
-                id = int(id) + 1
-            elif decrement:
-                id = int(id) - 1
-
-            if last:
-                url = f"{self.base_url}/Orders?$orderby=DocEntry desc&$top=1"
-
-            elif first:
-                url = f"{self.base_url}/Orders?$orderby=DocEntry asc&$top=1"
-
-            else:
-                url = f"{self.base_url}/Orders({id})"
-
-            response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-            if response.status_code == 200:
-
-                data = response.json()
-
-                if first or last:
-                    if data.get("value"):
-                        return data["value"][0]
-                    return None
-
-                return response.json()
-
-                # sales_person_code = delivery_note.get('SalesPersonCode', 1)
-                # sales_rep_url = f"{self.base_url}/SalesPersons?$filter=SlpCode eq '{sales_person_code}'"
-                # sales_resp = self.session.get(sales_rep_url, verify=False, timeout=TIMEOUT)
-                #
-                # if sales_resp.status_code == 200:
-                #     print(sales_rep.json())
-                #     sales_rep = sales_resp.json().get('value', [])
-                #     sales_rep_info = sales_rep[0] if sales_rep else {}
-                #     print(delivery_note.sales_rep_info)
-
-                # return delivery_note
-
-                # else:
-                #     sales_rep_info = {}
-                #     print("ELSE")
-                #     return delivery_note
-
-            logger.debug("Get Sales Order failed: status=%s", response.status_code)
-            return None
-        except requests.RequestException as e:
-            logger.exception("Get Sales Order request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting Sales order: %s", e)
-            return None
-
     def get_first_sales_order(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Orders", verify=False, params={"$orderby": "DocEntry asc", "$top": 1})
+        resp = self._get("Orders", params={"$orderby": "DocEntry asc", "$top": 1})
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
             return data[0] if data else None
         return None
 
     def get_last_sales_order(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Orders", verify=False, params={"$orderby": "DocEntry desc", "$top": 1})
+        resp = self._get("Orders", params={"$orderby": "DocEntry desc", "$top": 1})
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
             return data[0] if data else None
         return None
 
     def get_adjacent_sales_order(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
-        op = "gt" if direction == "next" else "lt"
-        order = "asc" if direction == "next" else "desc"
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Orders", verify=False,
-            params={
-                "$filter": f"DocEntry {op} {doc_entry}",
-                "$orderby": f"DocEntry {order}",
-                "$top": 1
-            }
-        )
-
-        logger.debug("Get Sales Order failed: status=%s", resp)
-
+        op, order = ("gt", "asc") if direction == "next" else ("lt", "desc")
+        resp = self._get("Orders", params={
+            "$filter": f"DocEntry {op} {doc_entry}",
+            "$orderby": f"DocEntry {order}",
+            "$top": 1,
+        })
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
             return data[0] if data else None
         return None
 
     def create_sales_order(self, payload: Dict) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.post(f"{self.base_url}/Orders", json=payload, verify=False, timeout=TIMEOUT)
-
+        resp = self._post("Orders", payload)
         if resp and resp.status_code == 201:
-            return {"status": resp.status_code, "result": resp.json()}
-
-        logger.warning("Create sales order failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', ''))
-        return {"status": resp.status_code, "result": resp.json()}
+            return resp.json()
+        logger.warning("Create SO failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', '')[:300])
+        return None
 
     def update_sales_order(self, doc_entry: int, payload: Dict) -> bool:
         resp = self._patch(f"Orders({doc_entry})", payload)
@@ -409,827 +471,387 @@ class SAPClient:
         return resp is not None and resp.status_code == 204
 
     # ══════════════════════════════════════════════════════
-    # DELIVERIES
+    # Deliveries
     # ══════════════════════════════════════════════════════
 
-    def get_open_orders(self):
-        self.ensure_session()
+    def get_deliveries(self, top: int = 500) -> List[Dict]:
+        # FIX: DocumentLines is a navigation property — listing it in $select causes SAP to
+        # return DocumentLines:[] silently (same root cause as the old get_open_orders bug).
+        # Solution: omit $select so the full document (including lines) is returned.
+        raw = self._fetch_all(
+            "DeliveryNotes",
+            extra_params={"$orderby": "DocEntry desc"},
+            top=top
+        )
+        deliveries = []
+        for d in raw:
+            total_weight = 0
+            picklist_id_number = 0
+            for line in d.get("DocumentLines", []):
+                weight = line.get("Weight1") or 0
+                total_weight += weight
+                if line.get("PickListIdNumber") is not None:
+                    picklist_id_number = line["PickListIdNumber"]
+            d["TotalWeight"] = total_weight
+            d["PickListIdNumber"] = picklist_id_number
+            d.pop("DocumentLines", None)
+            deliveries.append(d)
+        return deliveries
 
-        try:
-            url = f"https://sap-server:50000/b1s/v2/Orders?$filter=DocumentStatus eq 'bost_Open'&$orderby=DocEntry desc"
-
-            response = self.session.get(url, verify=False, timeout=TIMEOUT)
-            if response.status_code == 200:
-                data = response.json().get("value", [])
-
+    def get_delivery_by_id(self, doc_entry: int) -> Optional[Dict]:
+        resp = self._get(f"DeliveryNotes({doc_entry})")
+        if resp and resp.status_code == 200:
+            data = resp.json()
+            sp_code = data.get("SalesPersonCode", 1)
+            sp_resp = self._get("SalesPersons", params={"$filter": f"SalesEmployeeCode eq {sp_code}"})
+            if sp_resp and sp_resp.status_code == 200:
+                sp_list = sp_resp.json().get("value", [])
+                data["SalesPersonDetails"] = sp_list[0] if sp_list else {}
             return data
-
-        except Exception as e:
-            return  e
-
-
-    def get_deliveries(self, top: int = 10_000):
-
-        if not self.is_authenticated:
-            self.login()
-
-        deliveries = []
-
-        try:
-            url = (
-                 f"{self.base_url}/DeliveryNotes?"
-                 f"$select=DocEntry,DocNum,DocDate,DocDueDate,NumAtCard,CardCode,CardName,DocumentStatus,DocTotal,DocumentLines"
-                 f"&$top={top}"
-            )
-
-            # while url:
-            response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-            if response.status_code != 200:
-                logger.debug("Get Delivery Orders failed: status=%s", response.status_code)
-                return {"status": response.status_code, "result": []}
-
-            data = response.json()
-            rows = data.get("value", [])
-
-            for d in rows:
-                total_weight = 0
-                picklist_id_number = 0
-                for line in d.get("DocumentLines", []):
-                    weight = line.get("Weight1")
-
-                    if line.get("PickListIdNumber") is not None:
-                        picklist_id_number = line.get("PickListIdNumber")
-
-                    total_weight += weight
-
-                d["TotalWeight"] = total_weight
-                d["PickListIdNumber"] = picklist_id_number
-                del d["DocumentLines"]
-                deliveries.append(d)
-
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return deliveries
-
-        except requests.RequestException as e:
-            return {"status": response.status_code, "result": None}
-
-
-    def get_all_deliveries_by_market(self, search: str = '') -> Optional[list]:
-        if not self.is_authenticated:
-            self.login()
-
-        markets = self.get_markets(search)
-        business_partners = self.get_business_partners()
-        deliveries = self.get_all_deliveries()
-
-        if not markets or not business_partners or not deliveries:
-            return None
-
-        if isinstance(markets, dict):
-            market_codes = set(markets.keys())
-        else:
-            market_codes = {m["Code"] for m in markets if "Code" in m}
-
-        bps_in_market = {bp["CardCode"] for bp in business_partners if bp.get("GroupCode") in market_codes}
-
-        data = [d for d in deliveries if d.get("CardCode") in bps_in_market]
-
-        return data
-
-    def get_all_deliveries(self, top: int = 10_000, search: str = '') -> Optional[Dict]:
-
-        if not self.is_authenticated:
-            self.login()
-
-        deliveries = []
-
-        try:
-            url = (
-                f"{self.base_url}/DeliveryNotes?"
-                f"$select=DocEntry,DocNum,DocDate,DocDueDate,NumAtCard,CardCode,CardName,DocumentStatus,DocTotal,DocumentLines"
-                f"&$top={top}"
-            )
-
-            while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-                if response.status_code != 200:
-                    logger.debug("Get Delivery Orders failed: status=%s", response.status_code)
-                    return {"status": response.status_code, "result": []}
-
-                data = response.json()
-                rows = data.get("value", [])
-
-                for d in rows:
-                    total_weight = 0
-                    picklist_id_number = 0
-                    for line in d.get("DocumentLines", []):
-                        weight = line.get("Weight1")
-
-                        if line.get("PickListIdNumber") is not None:
-                            picklist_id_number = line.get("PickListIdNumber")
-
-                        total_weight += weight
-
-                    d["TotalWeight"] = total_weight
-                    d["PickListIdNumber"] = picklist_id_number
-                    del d["DocumentLines"]
-                    deliveries.append(d)
-
-                    url = data.get("@odata.nextLink")
-
-                    if url and not url.startswith("http"):
-                        url = f"{self.base_url}/{url}"
-
-            return deliveries
-
-        except requests.RequestException as e:
-            return {"status": response.status_code, "result": None}
-
-
-    def get_deliveries_by_market(self, search: str = ''):
-        if not self.is_authenticated:
-            self.login()
-
-        try:
-            markets = self.get_markets()
-
-            url = f"{self.base_url}/DeliveryNotes?$select=DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocumentStatus,DocumentLines,DocTotal&$top={top}"
-
-            while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-                if response.status_code != 200:
-                    logger.debug("Get Delivery Orders failed: status=%s", response.status_code)
-                    break
-
-                data = response.json()
-                rows = data.get("value", [])
-
-                for d in rows:
-                    d["BPDetails"] = self.get_business_partners(search=d.get("CardCode", ""))
-                    deliveries.append(d)
-
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return deliveries
-
-        except requests.RequestException as e:
-            logger.exception("Get delivery orders request failed: %s", e)
-            return None
-
-    def get_delivery_by_id(self, id: int = 0, increment = False, decrement = False) -> Optional[Dict]:
-        self.ensure_session()
-
-        try:
-            if increment:
-                id = int(id) + 1
-            elif decrement:
-                id = int(id) - 1
-
-            url = f"{self.base_url}/DeliveryNotes({id})"
-            response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-            if response.status_code == 200:
-                data = response.json()
-
-                sales_person_code = data.get('SalesPersonCode', 1)
-                sales_rep_url = f"{self.base_url}/SalesPersons?$filter=SalesEmployeeCode eq {sales_person_code}"
-                sales_resp = self.session.get(sales_rep_url, verify=False, timeout=TIMEOUT)
-
-                if sales_resp.status_code == 200:
-                    sales_rep = sales_resp.json()
-                    sales_val = sales_rep.get('value', [])
-
-                    data["SalesPersonDetails"] = sales_val[0]
-
-                    return data
-
-                else:
-                    sales_rep_info = {}
-                    return data
-
-
-            return None
-        except requests.RequestException as e:
-            logger.exception("Get delivery order request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting delivery order: %s", e)
-            return None
+        return None
 
     def get_first_delivery(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-        try:
-
-            response = self.session.get(f"{self.base_url}/DeliveryNotes", verify=False,
-                                    params={"$orderby": "DocEntry asc", "$top": 1})
-
-            if response and response.status_code == 200:
-                data = response.json().get("value", [])
-
-                for d in data:
-                    sales_person_code = d.get('SalesPersonCode', 1)
-                    sales_rep_url = f"{self.base_url}/SalesPersons?$filter=SalesEmployeeCode eq {sales_person_code}"
-                    sales_resp = self.session.get(sales_rep_url, verify=False, timeout=TIMEOUT)
-                    if sales_resp.status_code == 200:
-                        sales_rep = sales_resp.json()
-                        sales_val = sales_rep.get('value', [])
-
-                        d["SalesPersonDetails"] = sales_val[0]
-
-                return data
-
-                # return None
-
-            return None
-
-        except requests.RequestException as e:
-            logger.exception("Get delivery order request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting delivery order: %s", e)
-            return None
-
+        resp = self._get("DeliveryNotes", params={"$orderby": "DocEntry asc", "$top": 1})
+        if resp and resp.status_code == 200:
+            return resp.json().get("value", [None])[0]
+        return None
 
     def get_last_delivery(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/DeliveryNotes", verify=False, params={"$orderby": "DocEntry desc", "$top": 1})
+        resp = self._get("DeliveryNotes", params={"$orderby": "DocEntry desc", "$top": 1})
         if resp and resp.status_code == 200:
-            data = resp.json().get("value", [])
-            return data[0] if data else None
+            return resp.json().get("value", [None])[0]
         return None
 
     def get_adjacent_delivery(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
         op, order = ("gt", "asc") if direction == "next" else ("lt", "desc")
-
-        resp = self.session.get(f"{self.base_url}/DeliveryNotes", verify=False,
-            params={
-                "$filter": f"DocEntry {op} {doc_entry}",
-                "$orderby": f"DocEntry {order}",
-                "$top": 1
-            }
-        )
-
+        resp = self._get("DeliveryNotes", params={
+            "$filter": f"DocEntry {op} {doc_entry}",
+            "$orderby": f"DocEntry {order}",
+            "$top": 1,
+        })
         if resp and resp.status_code == 200:
             data = resp.json().get("value", [])
             return data[0] if data else None
         return None
 
+    def create_delivery(self, payload: Dict) -> Optional[Dict]:
+        """
+        Post a Delivery Note to SAP B1.
+        Payload must contain:
+          CardCode      : customer card code
+          DocDate       : delivery date (YYYY-MM-DD)
+          DocDueDate    : due date (YYYY-MM-DD)
+          DocumentLines : list of lines, each with:
+            BaseType  = 17   (Sales Order)
+            BaseEntry = DocEntry of the Sales Order
+            BaseLine  = LineNum of the SO line (0-based)
+            Quantity  = quantity to deliver
+            WarehouseCode (optional, defaults to SO line warehouse)
+        """
+        # ── FIX-B: log exact payload so you can inspect it in the server logs ──
+        logger.info(
+            "create_delivery payload → %s",
+            _json.dumps(payload, default=str)
+        )
+        resp = self._post("DeliveryNotes", payload)
+        if resp and resp.status_code == 201:
+            return resp.json()
+        logger.warning(
+            "Create delivery failed: %s %s",
+            getattr(resp, 'status_code', None),
+            getattr(resp, 'text', '')[:500]
+        )
+        return None
+
     def create_delivery_from_sales_order(self, sales_order_doc_entry: int) -> Optional[Dict]:
-        """
-        Create a delivery note from a sales order.
-        lines: list of dicts with BaseEntry, BaseLine, BaseType=17, Quantity
-        """
         so = self.get_sales_order_by_id(sales_order_doc_entry)
         if not so:
             return None
-
         doc_lines = []
-        for i, line in enumerate(so.get("DocumentLines", [])):
-
-            if line["LineStatus"] != "bost_Open":
+        for line in so.get("DocumentLines", []):
+            if line.get("LineStatus") != "bost_Open":
                 continue
-
-            if line["OpenQuantity"] <= 0:
+            if (line.get("OpenQuantity") or 0) <= 0:
                 continue
-
             doc_lines.append({
-                "ItemCode": line["ItemCode"],
-                "Quantity": line["OpenQuantity"],
+                "BaseType":     17,
+                "BaseEntry":    sales_order_doc_entry,
+                "BaseLine":     line["LineNum"],
+                "Quantity":     line["OpenQuantity"],
                 "WarehouseCode": line.get("WarehouseCode", ""),
-                "BaseEntry": sales_order_doc_entry,
-                "BaseLine": line["LineNum"],
-                "BaseType": 17,  # 17 = Sales Order
             })
-
         payload = {
-            "CardCode": so["CardCode"],
-            "DocDate": so["DocDate"],
+            "CardCode":   so["CardCode"],
+            "DocDate":    so["DocDate"],
             "DocDueDate": so["DocDueDate"],
             "DocumentLines": doc_lines,
         }
-        resp = self._post("DeliveryNotes", payload)
-        if resp and resp.status_code == 201:
-            return resp.json()
-        logger.warning("Create delivery failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', ''))
-        return None
-
-    def create_delivery(self, payload: Dict) -> Optional[Dict]:
-        resp = self._post("DeliveryNotes", payload)
-        if resp and resp.status_code == 201:
-            return resp.json()
-        return None
+        return self.create_delivery(payload)
 
     # ══════════════════════════════════════════════════════
-    # PickLists
+    # Pick Lists
     # ══════════════════════════════════════════════════════
-    def get_all_pick_lists(self, top: int = 100) -> Optional[Dict]:
-        self.ensure_session()
 
-        listsOfPickLists = []
-
-        try:
-            url = f"{self.base_url}/PickLists?$select=Absoluteentry,Name,PickDate,OwnerCode,ObjectType,PickListsLines"
-
-            while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-                if response.status_code != 200:
-                    logger.debug("Get PickLists failed: status=%s", response.status_code)
-                    break
-
-                data = response.json()
-
-                listsOfPickLists.extend(data.get("value", []))
-
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return listsOfPickLists
-
-        except requests.RequestException as e:
-            logger.exception("Get delivery orders request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting delivery orders: %s", e)
-            return None
+    def get_all_pick_lists(self, top: int = 100) -> List[Dict]:
+        # FIX: PickListsLines is a navigation property — must NOT be in $select
+        # Omit select entirely so SAP returns the full picklist including lines.
+        return self._fetch_all("PickLists", top=top)
 
     def get_pick_list_by_id(self, absolute_entry: int) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/PickLists({absolute_entry})", verify=False, timeout=TIMEOUT)
-        data = None
-
-        if resp and resp.status_code == 200:
-            data = resp.json()
-
-        if not data:
+        resp = self._get(f"PickLists({absolute_entry})")
+        if not resp or resp.status_code != 200:
             return None
-
-        for line in data.get("PickListsLines", []):
-            order_entry = line.get("OrderEntry")
-            order_row_id = line.get("OrderRowID")
-
-            if not order_entry or order_row_id is None:
-                continue
-
-            so_resp = self.session.get(
-                f"{self.base_url}/Orders({order_entry})",
-                verify=False,
-                params={"$select": "DocumentLines"},
-                timeout=TIMEOUT
-            )
-
-            if so_resp and so_resp.status_code == 200:
-                so_data = so_resp.json()
-                so_lines = so_data.get("DocumentLines", [])
-
-                matched_line = next(
-                    (l for l in so_lines if int(l.get("LineNum", -1)) == int(order_row_id)),
-                    None
-                )
-
-                if matched_line:
-                    line["ItemCode"] = matched_line.get("ItemCode")
-                    line["ItemDescription"] = matched_line.get("ItemDescription")
-                    line["UnitPrice"] = matched_line.get("UnitPrice") or matched_line.get("Price")
-                    line["Quantity"] = matched_line.get("Quantity")
-                    line["WarehouseCode"] = matched_line.get("WarehouseCode")
-
+        data = resp.json()
+        self._enrich_picklist_lines(data.get("PickListsLines", []))
         return data
 
+    def get_picklists_release(self) -> List[Dict]:
+        """
+        Return all Released pick lists with lines fully enriched from their SOs.
+        Each line gets: ItemCode, Description, WarehouseCode, OpenQty, PickQty,
+                        CardCode, CardName, DocNum   ← FIX-A adds CardCode+CardName
+        """
+        if not self.ensure_authenticated():
+            return []
 
-    # def get_picklists_release(self):
-    #     self.ensure_session()
-    #
-    #     try:
-    #         url = (
-    #             f"{self.base_url}/PickLists"
-    #             f"?$filter=Status eq 'ps_Released'"
-    #             f"&$orderby=Absoluteentry desc"
-    #         )
-    #
-    #         resp = self.session.get(url, verify=False, timeout=TIMEOUT)
-    #         if resp.status_code == 200:
-    #             return JSONResponse(resp.json())
-    #         return JSONResponse({"results": [], "error": f"SAP {resp.status_code}"}, status_code=resp.status_code)
-    #     except Exception as e:
-    #         return JSONResponse({"results": [], "error": str(e)}, status_code=500)
-
-    def get_picklists_release(self) -> Optional[Dict]:
-        self.ensure_session()
-
-        url = (
-            f"{self.base_url}/PickLists"
-            f"?$filter=Status eq 'ps_Released'"
-            f"&$orderby=Absoluteentry desc"
+        # FIX: use _fetch_all so we page through ALL released pick lists,
+        # not just the first 100 that a bare _get() returns.
+        picklists = self._fetch_all(
+            "PickLists",
+            extra_params={
+                "$filter": "Status eq 'ps_Released'",
+                "$orderby": "Absoluteentry desc",
+            },
+            top=100,
         )
+        if not picklists and not self.is_authenticated:
+            logger.warning("get_picklists_release: SAP auth failed")
+            return []
 
-        resp = self.session.get(
-            url,
-            verify=False,
-            timeout=TIMEOUT
-        )
-
-        if resp.status_code != 200:
-            return resp.json()
-
-        picklists = resp.json().get("value", [])
-
-        order_entries = set()
-
-        for p in picklists:
-            for ln in p.get("PickListsLines", []):
+        # ── Collect unique OrderEntry values so we can batch-fetch SOs ──
+        order_entries: set = set()
+        for pl in picklists:
+            for ln in pl.get("PickListsLines", []):
                 if ln.get("OrderEntry"):
                     order_entries.add(ln["OrderEntry"])
 
-        orders = {}
-
+        # ── Fetch each SO once and cache it ──
+        orders: Dict[int, Dict] = {}
         for entry in order_entries:
-
-            so_resp = self.session.get(
-                f"{self.base_url}/Orders({entry})",
-                params={
-                    "$select": "DocNum,CardCode,CardName,SalesPersonCode,DocumentLines",
-                },
-                verify=False,
-                timeout=TIMEOUT
+            so_resp = self._get(
+                f"Orders({entry})",
+                params={"$select": "DocNum,DocEntry,CardCode,CardName,SalesPersonCode,DocumentLines"}
             )
+            if so_resp and so_resp.status_code == 200:
+                orders[int(entry)] = so_resp.json()
 
-            if so_resp.status_code != 200:
-                continue
+        # ── Build cross-picklist reserved-qty map ──────────────────────
+        # For each (OrderEntry, OrderRowID), sum ReleasedQuantity across ALL
+        # pick lists.  When we display a specific pick list line's OpenQty we
+        # subtract ALL other pick lists' reserved qty (not our own) so the
+        # "Open Qty" column on the Released tab shows what's actually left.
+        cross_reserved: Dict = {}   # (oe, rid) → {pl_abs_entry: qty}
+        for pl in picklists:
+            pl_id = pl.get("Absoluteentry")
+            for ln in pl.get("PickListsLines", []):
+                oe  = ln.get("OrderEntry")
+                rid = ln.get("OrderRowID")
+                qty = float(ln.get("ReleasedQuantity") or 0)
+                if oe is not None and rid is not None:
+                    key = (int(oe), int(rid))
+                    cross_reserved.setdefault(key, {})[pl_id] = qty
 
-            orders[entry] = so_resp.json()
-
-        for pick in picklists:
-
-            for line in pick.get("PickListsLines", []):
-
-                order_entry = line.get("OrderEntry")
-                row_id = line.get("OrderRowID")
-
-                so = orders.get(order_entry)
+        # ── Enrich every pick list line ──
+        for pl in picklists:
+            pl_id = pl.get("Absoluteentry")
+            for ln in pl.get("PickListsLines", []):
+                entry  = ln.get("OrderEntry")
+                row_id = ln.get("OrderRowID")
+                so     = orders.get(int(entry)) if entry is not None else None
 
                 if not so:
+                    # Still stamp empties so frontend never gets KeyError
+                    ln.setdefault("CardCode",    None)
+                    ln.setdefault("CardName",    None)
+                    ln.setdefault("DocNum",      None)
+                    ln.setdefault("ItemCode",    None)
+                    ln.setdefault("Description", None)
+                    ln.setdefault("WarehouseCode", None)
+                    ln.setdefault("OpenQty",     0)
+                    ln.setdefault("PickQty",     ln.get("ReleasedQuantity", 0))
                     continue
 
-                # header info
-                line["DocNum"] = so.get("DocNum")
-                line["CardCode"] = so.get("CardCode")
-                line["CardName"] = so.get("CardName")
-                line["SalesEmployee"] = so.get("SalesPersonCode")
+                # ── FIX-A: write CardCode + CardName ──
+                ln["CardCode"] = so.get("CardCode")
+                ln["CardName"] = so.get("CardName")
+                ln["DocNum"]   = so.get("DocNum")
 
+                # ── Enrich with the matching SO line ──
                 so_line = next(
-                    (
-                        l for l in so.get("DocumentLines", [])
-                        if int(l.get("OrderRowID", -1)) == int(row_id)
-                    ),
+                    (l for l in so.get("DocumentLines", [])
+                     if int(l.get("LineNum", -1)) == int(row_id)),
                     None
                 )
+                if so_line:
+                    ln["ItemCode"]      = so_line.get("ItemCode")
+                    ln["Description"]   = so_line.get("ItemDescription")
+                    ln["WarehouseCode"] = so_line.get("WarehouseCode")
+                    ln["UoMCode"]       = so_line.get("UoMCode")
 
-                if not so_line:
-                    continue
+                    # FIX-E (release tab): OpenQty = SAP OpenQuantity minus
+                    # ReleasedQuantity from OTHER released pick lists for the
+                    # same SO line (SAP doesn't reduce OpenQuantity until the
+                    # delivery is posted).
+                    sap_open = float(so_line.get("OpenQuantity") or 0)
+                    key = (int(entry), int(row_id))
+                    other_reserved = sum(
+                        qty for pid, qty in cross_reserved.get(key, {}).items()
+                        if pid != pl_id
+                    )
+                    ln["OpenQty"] = max(0.0, sap_open - other_reserved)
+                    ln["PickQty"] = float(ln.get("ReleasedQuantity") or 0)
+                else:
+                    logger.warning(
+                        "get_picklists_release: SO %s has no line with LineNum=%s",
+                        entry, row_id
+                    )
+                    ln.setdefault("ItemCode",    None)
+                    ln.setdefault("Description", None)
+                    ln.setdefault("WarehouseCode", None)
+                    ln.setdefault("OpenQty",     0)
+                    ln.setdefault("PickQty",     ln.get("ReleasedQuantity", 0))
 
-                # line details
-                line["ItemCode"] = so_line.get("ItemCode")
-                line["Description"] = so_line.get("ItemDescription")
-                line["WarehouseCode"] = so_line.get("WarehouseCode")
-                line["UoMCode"] = so_line.get("UoMCode")
-                line["OpenQty"] = so_line.get("OpenQuantity")
-                line["PickQty"] = line.get("ReleasedQuantity")
-
-        # return { "pick": picklists, "ord": orders }
         return picklists
 
-    def get_adjacent_pick_list(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        op, order = ("gt", "asc") if direction == "next" else ("lt", "desc")
-
-        resp = self.session.get(
-            f"{self.base_url}/PickLists",
-            verify=False,
-            params={
-                "$filter": f"Absoluteentry {op} {doc_entry}",
-                "$orderby": f"Absoluteentry {order}",
-                "$top": 1
-            },
-            timeout=TIMEOUT
-        )
-
-        data = None
-
-        if resp and resp.status_code == 200:
-            data = resp.json().get('value', [])
-            data = data[0] if data else None
-
-        if not data:
-            return None
-
-        for line in data.get("PickListsLines", []):
-            order_entry = line.get("OrderEntry")
-            order_row_id = line.get("OrderRowID")
-
-            if order_entry is None:
+    def _enrich_picklist_lines(self, lines: List[Dict]) -> None:
+        """
+        In-place enrichment for single picklist views (detail page).
+        FIX-C: also fetches CardCode + CardName from the SO.
+        """
+        for line in lines:
+            entry  = line.get("OrderEntry")
+            row_id = line.get("OrderRowID")
+            if not entry or row_id is None:
                 continue
-
-            so_resp = self.session.get(
-                f"{self.base_url}/Orders({order_entry})",
-                verify=False,
-                params={
-                    "$select": "DocumentLines"
-                },
-                timeout=TIMEOUT
+            so_resp = self._get(
+                f"Orders({entry})",
+                params={"$select": "DocNum,CardCode,CardName,DocumentLines"}
             )
-
             if so_resp and so_resp.status_code == 200:
-                so_data = so_resp.json()
-                so_lines = so_data.get("DocumentLines", [])
-
-                matched_line = next(
-                    (
-                        l for l in so_lines
-                        if int(l.get("LineNum", -1)) == int(order_row_id)
-                    ),
+                so = so_resp.json()
+                line["CardCode"] = so.get("CardCode")
+                line["CardName"] = so.get("CardName")
+                line["DocNum"]   = so.get("DocNum")
+                so_lines = so.get("DocumentLines", [])
+                matched = next(
+                    (l for l in so_lines if int(l.get("LineNum", -1)) == int(row_id)),
                     None
                 )
-
-                if matched_line:
-                    line["ItemCode"] = matched_line.get("ItemCode")
-                    line["ItemDescription"] = matched_line.get("ItemDescription")
-                    line["UnitPrice"] = matched_line.get("UnitPrice") or matched_line.get("Price")
-                    line["Quantity"] = matched_line.get("Quantity")
-                    line["WarehouseCode"] = matched_line.get("WarehouseCode")
-
-        return data
-
-    def get_first_pick_list(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/PickLists", verify=False,
-                                params={"$orderby": "Absoluteentry asc", "$top": 1}, timeout=TIMEOUT)
-
-        data = None
-        if resp and resp.status_code == 200:
-            data = resp.json().get('value', [])
-            data = data[0] if data else None
-
-        for line in data.get("PickListsLines", []):
-            order_entry = line.get("OrderEntry")
-            order_row_id = line.get("OrderRowID")
-
-            if order_entry is None:
-                continue
-
-            so_resp = self.session.get(
-                f"{self.base_url}/Orders({order_entry})",
-                verify=False,
-                params={
-                    "$select": "DocumentLines"
-                },
-                timeout=TIMEOUT
-            )
-
-            if so_resp and so_resp.status_code == 200:
-                so_data = so_resp.json()
-                so_lines = so_data.get("DocumentLines", [])
-
-                matched_line = next(
-                    (
-                        l for l in so_lines
-                        if int(l.get("LineNum", -1)) == int(order_row_id)
-                    ),
-                    None
-                )
-
-                if matched_line:
-                    line["ItemCode"] = matched_line.get("ItemCode")
-                    line["ItemDescription"] = matched_line.get("ItemDescription")
-                    line["UnitPrice"] = matched_line.get("UnitPrice") or matched_line.get("Price")
-                    line["Quantity"] = matched_line.get("Quantity")
-                    line["WarehouseCode"] = matched_line.get("WarehouseCode")
-
-        return data
-
-    def get_last_pick_list(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/PickLists", verify=False,
-                                params={"$orderby": "Absoluteentry desc", "$top": 1})
-        data = None
-        if resp and resp.status_code == 200:
-            data = resp.json().get('value', [])
-            data = data[0] if data else None
-
-        for line in data.get("PickListsLines", []):
-            order_entry = line.get("OrderEntry")
-            order_row_id = line.get("OrderRowID")
-
-            if order_entry is None:
-                continue
-
-            so_resp = self.session.get(
-                f"{self.base_url}/Orders({order_entry})",
-                verify=False,
-                params={
-                    "$select": "DocumentLines"
-                },
-                timeout=TIMEOUT
-            )
-
-            if so_resp and so_resp.status_code == 200:
-                so_data = so_resp.json()
-                so_lines = so_data.get("DocumentLines", [])
-
-                matched_line = next(
-                    (
-                        l for l in so_lines
-                        if int(l.get("LineNum", -1)) == int(order_row_id)
-                    ),
-                    None
-                )
-
-                if matched_line:
-                    line["ItemCode"] = matched_line.get("ItemCode")
-                    line["ItemDescription"] = matched_line.get("ItemDescription")
-                    line["UnitPrice"] = matched_line.get("UnitPrice") or matched_line.get("Price")
-                    line["Quantity"] = matched_line.get("Quantity")
-                    line["WarehouseCode"] = matched_line.get("WarehouseCode")
-
-        return data
+                if matched:
+                    line["ItemCode"]       = matched.get("ItemCode")
+                    line["ItemDescription"] = matched.get("ItemDescription")
+                    line["Description"]    = matched.get("ItemDescription")
+                    line["UnitPrice"]      = matched.get("UnitPrice") or matched.get("Price")
+                    line["Quantity"]       = matched.get("Quantity")
+                    line["OpenQty"]        = matched.get("OpenQuantity")
+                    line["WarehouseCode"]  = matched.get("WarehouseCode")
 
     def create_pick_list(self, payload: Dict) -> Optional[Dict]:
-        """
-        payload example:
-        {
-            "Name": "Pick-001",
-            "PickDate": "2024-01-15",
-            "PickListsLines": [
-                {"DocEntry": 123, "DocType": "PickListDocTypeEnum_tSalesOrder", "LineNumber": 0, "PickedQuantity": 5}
-            ]
-        }
-        """
-        resp = self.session.post(f"{self.base_url}/PickLists", payload)
+        resp = self._post("PickLists", payload)
         if resp and resp.status_code == 201:
             return resp.json()
-        logger.warning("Create pick list failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', ''))
+        logger.warning("Create pick list failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', '')[:300])
         return None
 
-    def release_pick_list(self, absolute_entry: int) -> bool:
-        """Release a pick list so items can be picked."""
-        resp = self.session.patch(f"{self.base_url}PickLists({absolute_entry})", {"Status": "plsReleased"})
+    def update_pick_list(self, absolute_entry: int, payload: Dict) -> bool:
+        resp = self._patch(f"PickLists({absolute_entry})", payload)
         return resp is not None and resp.status_code == 204
 
+    def release_pick_list(self, absolute_entry: int) -> bool:
+        resp = self._patch(f"PickLists({absolute_entry})", {"Status": "ps_Released"})
+        return resp is not None and resp.status_code == 204
+
+    def close_pick_list(self, absolute_entry: int) -> bool:
+        resp = self._patch(f"PickLists({absolute_entry})", {"Status": "ps_Closed"})
+        return resp is not None and resp.status_code == 204
+
+    def get_adjacent_pick_list(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
+        op, order = ("gt", "asc") if direction == "next" else ("lt", "desc")
+        resp = self._get("PickLists", params={
+            "$filter": f"Absoluteentry {op} {doc_entry}",
+            "$orderby": f"Absoluteentry {order}",
+            "$top": 1,
+        })
+        if resp and resp.status_code == 200:
+            data = resp.json().get("value", [])
+            if data:
+                pl = data[0]
+                self._enrich_picklist_lines(pl.get("PickListsLines", []))
+                return pl
+        return None
+
+    def get_first_pick_list(self) -> Optional[Dict]:
+        resp = self._get("PickLists", params={"$orderby": "Absoluteentry asc", "$top": 1})
+        if resp and resp.status_code == 200:
+            data = resp.json().get("value", [])
+            if data:
+                pl = data[0]
+                self._enrich_picklist_lines(pl.get("PickListsLines", []))
+                return pl
+        return None
+
+    def get_last_pick_list(self) -> Optional[Dict]:
+        resp = self._get("PickLists", params={"$orderby": "Absoluteentry desc", "$top": 1})
+        if resp and resp.status_code == 200:
+            data = resp.json().get("value", [])
+            if data:
+                pl = data[0]
+                self._enrich_picklist_lines(pl.get("PickListsLines", []))
+                return pl
+        return None
 
     # ══════════════════════════════════════════════════════
     # A/R Invoices
     # ══════════════════════════════════════════════════════
-    def get_all_invoices(self, top: int = 10000) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
 
-        listsOfInvoices = []
-
-        try:
-            url = f"{self.base_url}/Invoices?$top={top}"
-
-            while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
-                # ?$select = Absoluteentry, Name, PickDate, OwnerCode, ObjectType, PickListsLines
-                if response.status_code != 200:
-                    logger.debug("Get Invoices failed: status=%s", response.status_code)
-                    break
-
-                data = response.json()
-
-                listsOfInvoices.extend(data.get("value", []))
-
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return listsOfInvoices
-
-        except requests.RequestException as e:
-            logger.exception("Get Invoices request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting Invoices: %s", e)
-            return None
-
-    def get_invoices_by_id(self, id: int) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Invoices({id})", verify=False, timeout=TIMEOUT)
-
-        data = None
-        if resp or resp.status_code == 200:
-            data = resp.json()
-
-        return  data
-
-    def get_adjacent_invoices(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
-        order = "asc" if direction == "next" else "desc"
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Invoices", verify=False,
-            params={
-                "$filter": f"DocEntry eq {doc_entry}",
-                "$orderby": f"DocEntry {order}",
-                "$top": 1
-            },
-            timeout=TIMEOUT
+    def get_all_invoices(self, top: int = 100) -> List[Dict]:
+        return self._fetch_all(
+            "Invoices",
+            select="DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal,DocumentStatus",
+            top=top
         )
 
-        data = None
+    def get_first_invoice(self) -> Optional[Dict]:
+        resp = self._get("Invoices", params={"$orderby": "DocEntry asc", "$top": 1})
         if resp and resp.status_code == 200:
-            data = resp.json().get('value', [])
-            data = data[0] if data else None
+            data = resp.json().get("value", [])
+            return data[0] if data else None
+        return None
 
-        return data
-
-    def get_first_invoices(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Invoices", verify=False,
-                                params={"$orderby": "DocEntry asc", "$top": 1}, timeout=TIMEOUT)
-
-        data = None
+    def get_last_invoice(self) -> Optional[Dict]:
+        resp = self._get("Invoices", params={"$orderby": "DocEntry desc", "$top": 1})
         if resp and resp.status_code == 200:
-            data = resp.json().get('value', [])
-            data = data[0] if data else None
+            data = resp.json().get("value", [])
+            return data[0] if data else None
+        return None
 
-        return data
-
-    def get_last_invoices(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/Invoices", verify=False,
-                                params={"$orderby": "DocEntry desc", "$top": 1}, timeout=TIMEOUT)
-
-        data = None
+    def get_invoice_by_id(self, doc_entry: int) -> Optional[Dict]:
+        resp = self._get(f"Invoices({doc_entry})")
         if resp and resp.status_code == 200:
-            data = resp.json().get('value', [])
-            data = data[0] if data else None
-
-        return data
-
-    def create_invoice_from_delivery(self, delivery_doc_entry: int) -> Optional[Dict]:
-        """
-        Create an A/R Invoice from a delivery note.
-        BaseType 15 = Delivery Note
-        """
-        delivery = self.get_delivery_by_id(delivery_doc_entry)
-        if not delivery:
-            return None
-
-        doc_lines = []
-        for line in delivery.get("DocumentLines", []):
-            doc_lines.append({
-                "ItemCode": line["ItemCode"],
-                "Quantity": line["Quantity"],
-                "WarehouseCode": line.get("WarehouseCode", ""),
-                "BaseEntry": delivery_doc_entry,
-                "BaseLine": line["LineNum"],
-                "BaseType": 15,  # 15 = Delivery Note
-            })
-
-        payload = {
-            "CardCode": delivery["CardCode"],
-            "DocDate": delivery["DocDate"],
-            "DocDueDate": delivery["DocDueDate"],
-            "DocumentLines": doc_lines,
-        }
-        resp = self._post("Invoices", payload)
-        if resp and resp.status_code == 201:
             return resp.json()
-        logger.warning("Create invoice failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', ''))
+        return None
+
+    def get_adjacent_invoices(self, doc_entry: int, direction: str = "next") -> Optional[Dict]:
+        op    = "gt" if direction == "next" else "lt"
+        order = "asc" if direction == "next" else "desc"
+        resp = self._get("Invoices", params={
+            "$filter": f"DocEntry {op} {doc_entry}",
+            "$orderby": f"DocEntry {order}",
+            "$top": 1,
+        })
+        if resp and resp.status_code == 200:
+            data = resp.json().get("value", [])
+            return data[0] if data else None
         return None
 
     def create_invoice(self, payload: Dict) -> Optional[Dict]:
@@ -1238,56 +860,38 @@ class SAPClient:
             return resp.json()
         return None
 
-    # ══════════════════════════════════════════════════════
-    # Credit Memos (A/R Credit Notes)
-    # ══════════════════════════════════════════════════════
-
-    def get_all_credit_memos(self, top: int = 100) -> Optional[Dict]:
-        resp = self.session.get(
-                f"{self.base_url}/SelfCreditMemos",
-                params={"$top": top},
-                verify=False,
-                timeout=TIMEOUT)
-
-        data = {}
-        if resp.status_code == 200:
-            data = resp.json() or {}
-
-        return data
-
-    def get_credit_memo_by_id(self, doc_entry: int) -> Optional[Dict]:
-
-        resp = self.session.get(f"{self.base_url}/SelfCreditMemos({doc_entry})", verify=False, timeout=TIMEOUT)
-        if resp and resp.status_code == 200:
-            return resp.json()
-        return None
-
-    def create_credit_memo_from_invoice(self, invoice_doc_entry: int) -> Optional[Dict]:
-
-        invoice = self.get_invoice_by_id(invoice_doc_entry)
-        if not invoice:
+    def create_invoice_from_delivery(self, delivery_doc_entry: int) -> Optional[Dict]:
+        delivery = self.get_delivery_by_id(delivery_doc_entry)
+        if not delivery:
             return None
-
         doc_lines = []
-        for line in invoice.get("DocumentLines", []):
+        for line in delivery.get("DocumentLines", []):
             doc_lines.append({
-                "ItemCode": line["ItemCode"],
-                "Quantity": line["Quantity"],
+                "BaseType":     15,   # Delivery Note
+                "BaseEntry":    delivery_doc_entry,
+                "BaseLine":     line["LineNum"],
+                "Quantity":     line["Quantity"],
                 "WarehouseCode": line.get("WarehouseCode", ""),
-                "BaseEntry": invoice_doc_entry,
-                "BaseLine": line["LineNum"],
-                "BaseType": 13,
             })
-
         payload = {
-            "CardCode": invoice["CardCode"],
-            "DocDate": invoice["DocDate"],
+            "CardCode":   delivery["CardCode"],
+            "DocDate":    delivery["DocDate"],
+            "DocDueDate": delivery["DocDueDate"],
             "DocumentLines": doc_lines,
         }
-        resp = self._post("CreditNotes", payload)
-        if resp and resp.status_code == 201:
+        return self.create_invoice(payload)
+
+    # ══════════════════════════════════════════════════════
+    # Credit & Debit Memos
+    # ══════════════════════════════════════════════════════
+
+    def get_all_credit_memos(self, top: int = 100) -> List[Dict]:
+        return self._fetch_all("CreditNotes", top=top)
+
+    def get_credit_memo_by_id(self, doc_entry: int) -> Optional[Dict]:
+        resp = self._get(f"CreditNotes({doc_entry})")
+        if resp and resp.status_code == 200:
             return resp.json()
-        logger.warning("Create credit memo failed: %s %s", getattr(resp, 'status_code', None), getattr(resp, 'text', ''))
         return None
 
     def create_credit_memo(self, payload: Dict) -> Optional[Dict]:
@@ -1296,17 +900,27 @@ class SAPClient:
             return resp.json()
         return None
 
-    # ──────────────────────────────────────────────
-    # Debit Memos (A/R Down Payments / Correction)
-    # SAP B1 doesn't have a native "Debit Memo" — use DownPayments or manual journal
-    # ──────────────────────────────────────────────
+    def create_credit_memo_from_invoice(self, invoice_doc_entry: int) -> Optional[Dict]:
+        invoice = self.get_invoice_by_id(invoice_doc_entry)
+        if not invoice:
+            return None
+        doc_lines = []
+        for line in invoice.get("DocumentLines", []):
+            doc_lines.append({
+                "BaseType":     13,   # A/R Invoice
+                "BaseEntry":    invoice_doc_entry,
+                "BaseLine":     line["LineNum"],
+                "Quantity":     line["Quantity"],
+                "WarehouseCode": line.get("WarehouseCode", ""),
+            })
+        payload = {
+            "CardCode":   invoice["CardCode"],
+            "DocDate":    invoice["DocDate"],
+            "DocumentLines": doc_lines,
+        }
+        return self.create_credit_memo(payload)
 
-    def get_all_debit_memos(self, top: int = 100) -> Optional[Dict]:
-        """
-        SAP B1 Service Layer: Debit Memos are handled as Down Payment Invoices
-        or as A/R Invoices with negative lines. Adjust endpoint as per your setup.
-        """
-        # If your SAP uses DownPayments for debit memos:
+    def get_all_debit_memos(self, top: int = 100) -> List[Dict]:
         return self._fetch_all(
             "DownPayments",
             select="DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DownPaymentType",
@@ -1325,123 +939,62 @@ class SAPClient:
             return resp.json()
         return None
 
-    # ──────────────────────────────────────────────
-    # Business Partners & Items (reference data)
-    # ──────────────────────────────────────────────
-    def get_business_partners(self, top: int = 2000, skip: int = 0, search: str = "") -> Optional[Dict]:
-        self.ensure_session()
+    # ══════════════════════════════════════════════════════
+    # Business Partners, Sales Persons, Items
+    # ══════════════════════════════════════════════════════
 
-        business_partners = []
-        try:
-            salespersons = self.get_sales_persons().get('value', {})
-            sales_map = {s["SalesEmployeeCode"]: s for s in salespersons}
+    def get_business_partners(self, top: int = 2000, search: str = "") -> List[Dict]:
+        self.ensure_authenticated()
+        salespersons = self.get_sales_persons() or {}
+        sales_map    = {s["SalesEmployeeCode"]: s for s in salespersons.get("value", [])}
+        marketgroup  = self.get_markets() or {}
 
-            marketgroup = self.get_markets()
-
-            url = f"{self.base_url}/BusinessPartners?$select=CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode"
-
-            if search:
-                url += f"&$filter=contains(CardName, '{search}') or contains(CardCode, '{search}')"
-
-            while url:
-                response = self.session.get(url, verify=False, timeout=TIMEOUT)
-
-                if response.status_code != 200:
-                    logger.debug("Get Business Partners failed: status=%s", response.status_code)
-                    break
-
-                data = response.json()
-
-                for bp in data.get("value", []):
-                    sp_code = bp.get("SalesPersonCode")
-                    gp_code = bp.get("GroupCode")
-
-                    bp["salesEmployeeDetails"] = sales_map.get(sp_code, {})
-                    bp["MarketDetails"] = marketgroup.get(gp_code, 100)
-                    business_partners.append(bp)
-
-                url = data.get("@odata.nextLink")
-
-                if url and not url.startswith("http"):
-                    url = f"{self.base_url}/{url}"
-
-            return business_partners
-
-
-        except requests.RequestException as e:
-            logger.exception("Get Sales Orders request failed: %s", e)
-            return None
-        except Exception as e:
-            logger.exception("Unexpected error getting delivery orders: %s", e)
-            return None
-
-    def get_markets(self, search: str = '') -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        groupcode = []
-
-        url = f"{self.base_url}/BusinessPartnerGroups"
+        extra: Dict = {}
         if search:
-            url += f"?$filter=contains(Name,'{search}')"
+            extra["$filter"] = f"contains(CardName,'{search}') or contains(CardCode,'{search}')"
 
-        while url:
-            resp = self.session.get(url, verify=False, timeout=TIMEOUT)
+        raw = self._fetch_all(
+            "BusinessPartners",
+            select="CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode",
+            extra_params=extra,
+            top=top
+        )
+        for bp in raw:
+            bp["salesEmployeeDetails"] = sales_map.get(bp.get("SalesPersonCode"), {})
+            bp["MarketDetails"]        = marketgroup.get(bp.get("GroupCode"), {})
+        return raw
 
-            if resp.status_code != 200:
-                break
-
-            data = resp.json()
-
-            groupcode.extend(data.get("value", []))
-
-            url = data.get("@odata.nextLink")
-
-            if url and not url.startswith("http"):
-                url = f"{self.base_url}/{url}"
-
+    def get_markets(self, search: str = "") -> Optional[Dict]:
+        self.ensure_authenticated()
+        raw = self._fetch_all("BusinessPartnerGroups", top=200)
         if search:
-            return groupcode
-        else:
-            return {m['Code']: m for m in groupcode}
+            return [m for m in raw if search.lower() in (m.get("Name") or "").lower()]
+        return {m["Code"]: m for m in raw}
 
     def get_sales_persons(self) -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        resp = self.session.get(f"{self.base_url}/SalesPersons?$select=SalesEmployeeCode,SalesEmployeeName,Active,Email,U_bds", params={}, verify=False, timeout=TIMEOUT)
-
+        resp = self._get(
+            "SalesPersons",
+            params={"$select": "SalesEmployeeCode,SalesEmployeeName,Active,Email"}
+        )
         if resp and resp.status_code == 200:
             return resp.json()
         return None
 
-    def sales_employee_by_id(self, id: int = 0, select: str = "") -> Optional[Dict]:
-        if not self.is_authenticated:
-            self.login()
-
-        params = {
-            "$filter": f"SalesEmployeeCode eq {id}",
-            "$select": select
-        }
-
-        resp = self.session.get(f"{self.base_url}/SalesPersons", verify=False, params=params, timeout=TIMEOUT)
+    def sales_employee_by_id(self, emp_id: int, select: str = "") -> Optional[Dict]:
+        params: Dict = {"$filter": f"SalesEmployeeCode eq {emp_id}"}
+        if select:
+            params["$select"] = select
+        resp = self._get("SalesPersons", params=params)
         if resp and resp.status_code == 200:
-            return resp.json().get('value', {})
+            return resp.json().get("value", [{}])
+        return [{"SalesEmployeeCode": 0, "SalesEmployeeName": "No Sales Employee"}]
 
-        return {"SalesEmployeeCode": 0, "SalesEmployeeName": "No Sales Employee"}
-
-    # def get_items(self, top: int = 50, skip: int = 0, search: str = "") -> Optional[Dict]:
-    #     params = {
-    #         "$top": top,
-    #         "$skip": skip,
-    #         "$select": "ItemCode,ItemName,SalesUnit,SalesPricingUnit,QuantityOnStock,ItemsGroupCode"
-    #     }
-    #     if search:
-    #         params["$filter"] = f"contains(ItemName, '{search}') or contains(ItemCode, '{search}')"
-    #     resp = self._get("Items", params=params)
-    #     if resp and resp.status_code == 200:
-    #         return resp.json()
-    #     return None
+    def get_items(self, top: int = 10_000) -> List[Dict]:
+        return self._fetch_all(
+            "Items",
+            select="ItemCode,ItemName,ItemsGroupCode,SalesItem,InventoryItem",
+            top=top
+        )
 
     def get_item_by_code(self, item_code: str) -> Optional[Dict]:
         resp = self._get(f"Items('{item_code}')")
@@ -1449,71 +1002,50 @@ class SAPClient:
             return resp.json()
         return None
 
-    # ──────────────────────────────────────────────
-    # Warehouses & Tax Codes (for forms/dropdowns)
-    # ──────────────────────────────────────────────
-
-    def get_warehouses(self) -> Optional[Dict]:
+    def get_warehouses(self) -> List[Dict]:
         return self._fetch_all("Warehouses", select="WarehouseCode,WarehouseName", top=100)
 
-    def get_tax_codes(self) -> Optional[Dict]:
-        return self._fetch_all("VatGroups", select="Code,Name,VatGroups", top=100)
+    def get_tax_codes(self) -> List[Dict]:
+        return self._fetch_all("VatGroups", select="Code,Name", top=100)
 
-
-    # ──────────────────────────────────────────────
-    # Document Chain Helpers
-    # ──────────────────────────────────────────────
-
-    def get_document_chain(self, doc_entry: int, doc_type: str = "order") -> Dict:
-        """
-        Given a Sales Order DocEntry, retrieve the full document chain:
-        Sales Order → Delivery Note(s) → A/R Invoice(s) → Credit/Debit Memo(s)
-        """
-        chain = {
-            "sales_order": None,
-            "deliveries": [],
-            "invoices": [],
-            "credit_memos": [],
-        }
-
-        if doc_type == "order":
-            so = self.get_sales_order_by_id(doc_entry)
-            chain["sales_order"] = so
-            if not so:
-                return chain
-
-            linked_deliveries = self._fetch_related_documents(
-                "DeliveryNotes", base_entry=doc_entry, base_type=17
-            )
-            chain["deliveries"] = linked_deliveries
-
-            for delivery in linked_deliveries:
-                d_entry = delivery["DocEntry"]
-                linked_invoices = self._fetch_related_documents(
-                    "Invoices", base_entry=d_entry, base_type=15
-                )
-                chain["invoices"].extend(linked_invoices)
-
-                for inv in linked_invoices:
-                    inv_entry = inv["DocEntry"]
-                    linked_credits = self._fetch_related_documents(
-                        "CreditNotes", base_entry=inv_entry, base_type=13
-                    )
-                    chain["credit_memos"].extend(linked_credits)
-
-        return chain
-
-    def _fetch_related_documents(self, endpoint: str, base_entry: int, base_type: int) -> Optional[Dict]:
-        """Fetch documents linked to a base document via DocumentLines."""
+    def get_metadata(self) -> Optional[str]:
+        if not self.ensure_authenticated():
+            return None
         try:
-            resp = self._get(endpoint, params={
-                "$filter": f"DocumentLines/any(l: l/BaseEntry eq {base_entry} and l/BaseType eq {base_type})",
-                "$select": "DocEntry,DocNum,DocDate,CardCode,CardName,DocTotal,DocStatus",
-                "$top": 50
-            })
-            if resp and resp.status_code == 200:
-                return resp.json().get("value", [])
+            url  = f"{self.base_url}/$metadata"
+            resp = self.session.get(url, timeout=TIMEOUT)
+            return resp.text if resp.status_code == 200 else None
         except Exception as e:
-            logger.exception("Fetch related %s failed: %s", endpoint, e)
-        return []
+            logger.exception("get_metadata error: %s", e)
+            return None
+
+    # ══════════════════════════════════════════════════════
+    # Deliveries — extra helpers
+    # ══════════════════════════════════════════════════════
+
+    def get_all_deliveries(self, top: int = 500) -> List[Dict]:
+        return self.get_deliveries(top=top)
+
+    def get_all_deliveries_by_market(self, search: str = "") -> List[Dict]:
+        raw = self.get_deliveries(top=500)
+        if search:
+            raw = [d for d in raw if search.lower() in (d.get("CardName") or "").lower()]
+        return raw
+
+    # ── Cache management ──────────────────────────────────────────────────
+    def invalidate_cache(self, prefix: str = ""):
+        """
+        Clear the in-process cache. Call this after any write that changes
+        the orders/picklist data (create_sales_order, create_pick_list, etc.)
+        so the next page load fetches fresh data from SAP.
+
+        prefix examples:
+          ""                     → clear everything
+          "all_sales_orders"     → clear only the SO list cache
+          "open_orders_no_pick"  → clear only the no-picklist cache
+        """
+        _cache_clear(prefix)
+        logger.debug("Cache invalidated (prefix=%r)", prefix)
+
+
 sap_client = SAPClient()

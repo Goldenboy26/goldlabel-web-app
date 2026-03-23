@@ -21,35 +21,40 @@
   <section class="content mt-3">
     <div class="container-fluid">
 
+      <!-- Filter Toggle -->
+      <div class="mb-3 d-flex align-items-center gap-2">
+        <button onclick="loadOrders('all')"   id="btn-all"  class="btn btn-sm btn-primary">
+          <i class="bi bi-list-ul me-1"></i> All Orders
+        </button>
+        <button onclick="loadOrders('open')"  id="btn-open" class="btn btn-sm btn-outline-warning">
+          <i class="bi bi-clock-history me-1"></i> Open — No Pick List Yet
+        </button>
+        <span id="filter-badge" class="badge bg-secondary ms-1 d-none"></span>
+      </div>
+
       <!-- Stats Row -->
       <div class="row g-3 mb-3">
         <div class="col-sm-3">
           <div class="card border-0 shadow-sm text-center py-3">
-            <div class="fs-2 fw-bold text-primary" id="stat-total">{{ all_sales_orders | length }}</div>
-            <div class="small text-muted">Total Orders</div>
+            <div class="fs-2 fw-bold text-primary" id="stat-total">—</div>
+            <div class="small text-muted" id="stat-total-label">Total Orders</div>
           </div>
         </div>
         <div class="col-sm-3">
           <div class="card border-0 shadow-sm text-center py-3">
-            <div class="fs-2 fw-bold text-success" id="stat-open">
-              {{ all_sales_orders | selectattr('DocStatus', 'equalto', 'O') | list | length }}
-            </div>
+            <div class="fs-2 fw-bold text-success" id="stat-open">—</div>
             <div class="small text-muted">Open</div>
           </div>
         </div>
         <div class="col-sm-3">
           <div class="card border-0 shadow-sm text-center py-3">
-            <div class="fs-2 fw-bold text-secondary" id="stat-closed">
-              {{ all_sales_orders | selectattr('DocStatus', 'equalto', 'C') | list | length }}
-            </div>
+            <div class="fs-2 fw-bold text-secondary" id="stat-closed">—</div>
             <div class="small text-muted">Closed</div>
           </div>
         </div>
         <div class="col-sm-3">
           <div class="card border-0 shadow-sm text-center py-3">
-            <div class="fs-2 fw-bold text-info" id="stat-amount">
-              {{ all_sales_orders | sum(attribute='DocTotal') | currency }}
-            </div>
+            <div class="fs-2 fw-bold text-info" id="stat-amount">—</div>
             <div class="small text-muted">Total Amount</div>
           </div>
         </div>
@@ -58,11 +63,22 @@
       <div class="card shadow-sm border-0">
         <div class="card-header bg-white border-bottom d-flex align-items-center gap-2 py-2">
           <i class="bi bi-receipt text-primary fs-5"></i>
-          <span class="fw-semibold">Sales Orders List</span>
-          <span class="badge bg-primary ms-auto">{{ all_sales_orders | length }}</span>
+          <span class="fw-semibold" id="table-title">Sales Orders List</span>
+          <span class="badge bg-primary ms-auto" id="table-count">…</span>
         </div>
         <div class="card-body p-0">
-          <div class="table-responsive">
+
+          <!-- Loading skeleton -->
+          <div id="loading-state" class="text-center py-5 text-muted">
+            <div class="spinner-border spinner-border-sm me-2" role="status"></div>
+            Loading orders from SAP…
+          </div>
+
+          <!-- Error state -->
+          <div id="error-state" class="alert alert-danger m-3 d-none"></div>
+
+          <!-- Table (hidden until data arrives) -->
+          <div id="table-wrapper" class="table-responsive d-none">
             <table class="table table-hover mb-0" id="salesOrdersTable">
               <thead style="background:#f8f9fa;">
                 <tr>
@@ -76,40 +92,10 @@
                   <th class="text-center">Actions</th>
                 </tr>
               </thead>
-              <tbody>
-                {% for d in all_sales_orders %}
-                <tr>
-                  <td class="ps-3">
-                    <a href="/orders/{{ d.DocEntry }}" class="fw-semibold text-primary text-decoration-none">
-                      {{ d.DocNum }}
-                    </a>
-                  </td>
-                  <td>{{ d.DocDate | date_format }}</td>
-                  <td>{{ d.DocDueDate | date_format }}</td>
-                  <td><span class="badge bg-light text-dark border">{{ d.CardCode }}</span></td>
-                  <td>{{ d.CardName }}</td>
-                  <td>
-                    {% if d.DocStatus == 'O' %}
-                      <span class="badge bg-success-subtle text-success border border-success-subtle">Open</span>
-                    {% elif d.DocStatus == 'C' %}
-                      <span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Closed</span>
-                    {% else %}
-                      <span class="badge bg-warning-subtle text-warning border border-warning-subtle">{{ d.DocStatus }}</span>
-                    {% endif %}
-                  </td>
-                  <td class="text-end pe-3 fw-semibold">{{ d.DocTotal | currency }}</td>
-                  <td class="text-center">
-                    <div class="d-flex gap-1 justify-content-center">
-                      <a href="/orders/{{ d.DocEntry }}" class="btn btn-xs btn-outline-primary py-0 px-2" title="View"><i class="bi bi-eye"></i></a>
-                      <a href="/reports/sales-order/{{ d.DocEntry }}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" title="Print"><i class="bi bi-printer"></i></a>
-                      <a href="/chain/{{ d.DocEntry }}" class="btn btn-xs btn-outline-info py-0 px-2" title="Document Chain"><i class="bi bi-diagram-3"></i></a>
-                    </div>
-                  </td>
-                </tr>
-                {% endfor %}
-              </tbody>
+              <tbody id="orders-tbody"></tbody>
             </table>
           </div>
+
         </div>
       </div>
 
@@ -120,13 +106,136 @@
 
 {% block script %}
 <script>
-  document.addEventListener('DOMContentLoaded', function () {
-    $('#salesOrdersTable').DataTable({
-      order: [[0, 'desc']],
-      pageLength: 25,
-      responsive: true,
-      columnDefs: [{ orderable: false, targets: 7 }]
+// ── Currency formatter (mirrors the Jinja filter) ─────────────────────────
+function fmtCurrency(val) {
+  const n = parseFloat(val) || 0;
+  return n.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+}
+
+// ── Date formatter (YYYY-MM-DD → DD MMM YYYY) ─────────────────────────────
+function fmtDate(s) {
+  if (!s) return '—';
+  // SAP returns "2026-03-23T00:00:00" or "2026-03-23"
+  const d = new Date(s.substring(0, 10));
+  return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
+}
+
+// ── Status badge ──────────────────────────────────────────────────────────
+function statusBadge(status) {
+  if (status === 'bost_Open')
+    return '<span class="badge bg-success-subtle text-success border border-success-subtle">Open</span>';
+  if (status === 'bost_Close')
+    return '<span class="badge bg-secondary-subtle text-secondary border border-secondary-subtle">Closed</span>';
+  return `<span class="badge bg-warning-subtle text-warning border border-warning-subtle">${status}</span>`;
+}
+
+// ── DataTable instance ────────────────────────────────────────────────────
+let dtInstance = null;
+
+function destroyDT() {
+  if (dtInstance) { dtInstance.destroy(); dtInstance = null; }
+}
+
+// ── Main load function ────────────────────────────────────────────────────
+let activeFilter = '{{ active_filter }}' || 'all';
+
+function loadOrders(filter) {
+  activeFilter = filter;
+
+  // Toggle button styles
+  document.getElementById('btn-all').className  = 'btn btn-sm ' + (filter === 'all'  ? 'btn-primary'         : 'btn-outline-primary');
+  document.getElementById('btn-open').className = 'btn btn-sm ' + (filter === 'open' ? 'btn-warning'         : 'btn-outline-warning');
+
+  // Show loading, hide table
+  document.getElementById('loading-state').classList.remove('d-none');
+  document.getElementById('error-state').classList.add('d-none');
+  document.getElementById('table-wrapper').classList.add('d-none');
+  document.getElementById('table-count').textContent = '…';
+  destroyDT();
+
+  fetch(`/api/orders/list?filter=${filter}`)
+    .then(r => r.json())
+    .then(json => {
+      if (json.error) throw new Error(json.error);
+      renderTable(json.orders, filter);
+    })
+    .catch(err => {
+      document.getElementById('loading-state').classList.add('d-none');
+      const el = document.getElementById('error-state');
+      el.textContent = 'Failed to load orders: ' + err.message;
+      el.classList.remove('d-none');
     });
+}
+
+function renderTable(orders, filter) {
+  // Stats
+  const open   = orders.filter(o => o.DocumentStatus === 'bost_Open').length;
+  const closed = orders.filter(o => o.DocumentStatus === 'bost_Close').length;
+  const total  = orders.reduce((s, o) => s + (parseFloat(o.DocTotal) || 0), 0);
+
+  document.getElementById('stat-total').textContent      = orders.length;
+  document.getElementById('stat-total-label').textContent = filter === 'open' ? 'No-Picklist Orders' : 'Total Orders';
+  document.getElementById('stat-open').textContent       = open;
+  document.getElementById('stat-closed').textContent     = closed;
+  document.getElementById('stat-amount').textContent     = fmtCurrency(total);
+
+  // Table title
+  document.getElementById('table-title').textContent =
+    filter === 'open' ? 'Open Orders — No Pick List Yet' : 'Sales Orders List';
+  document.getElementById('table-count').textContent = orders.length;
+
+  // Filter badge
+  const badge = document.getElementById('filter-badge');
+  if (filter === 'open') {
+    badge.textContent = orders.length + ' awaiting pick';
+    badge.className = 'badge bg-warning text-dark ms-1';
+    badge.classList.remove('d-none');
+  } else {
+    badge.classList.add('d-none');
+  }
+
+  // Build rows
+  const tbody = document.getElementById('orders-tbody');
+  tbody.innerHTML = orders.map(d => {
+    const pickBtn = filter === 'open'
+      ? `<a href="/pick-and-pack" class="btn btn-xs btn-outline-warning py-0 px-2" title="Create Pick List"><i class="bi bi-box-seam"></i></a>`
+      : '';
+    return `<tr>
+      <td class="ps-3"><a href="/orders/${d.DocEntry}" class="fw-semibold text-primary text-decoration-none">${d.DocNum}</a></td>
+      <td>${fmtDate(d.DocDate)}</td>
+      <td>${fmtDate(d.DocDueDate)}</td>
+      <td><span class="badge bg-light text-dark border">${d.CardCode || ''}</span></td>
+      <td>${d.CardName || ''}</td>
+      <td>${statusBadge(d.DocumentStatus)}</td>
+      <td class="text-end pe-3 fw-semibold">${fmtCurrency(d.DocTotal)}</td>
+      <td class="text-center">
+        <div class="d-flex gap-1 justify-content-center">
+          <a href="/orders/${d.DocEntry}" class="btn btn-xs btn-outline-primary py-0 px-2" title="View"><i class="bi bi-eye"></i></a>
+          <a href="/reports/sales-order/${d.DocEntry}/pdf" target="_blank" class="btn btn-xs btn-outline-secondary py-0 px-2" title="Print"><i class="bi bi-printer"></i></a>
+          <a href="/chain/${d.DocEntry}" class="btn btn-xs btn-outline-info py-0 px-2" title="Document Chain"><i class="bi bi-diagram-3"></i></a>
+          ${pickBtn}
+        </div>
+      </td>
+    </tr>`;
+  }).join('');
+
+  // Show table
+  document.getElementById('loading-state').classList.add('d-none');
+  document.getElementById('table-wrapper').classList.remove('d-none');
+
+  // Init DataTables
+  dtInstance = $('#salesOrdersTable').DataTable({
+    order: [[0, 'desc']],
+    pageLength: 25,
+    responsive: true,
+    columnDefs: [{ orderable: false, targets: 7 }],
+    deferRender: true,
   });
+}
+
+// ── On page load ──────────────────────────────────────────────────────────
+document.addEventListener('DOMContentLoaded', function () {
+  loadOrders(activeFilter);
+});
 </script>
 {% endblock %}

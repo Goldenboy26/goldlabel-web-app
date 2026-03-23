@@ -1,3 +1,4 @@
+
 const U = {
   str(v, fb = 'N/A') {
     return (v !== null && v !== undefined && String(v).trim() !== '') ? String(v) : fb;
@@ -64,8 +65,6 @@ const CustomerModal = (() => {
 
     $('#btnCustSrch').on('click', () => {
       const q = $('#custQ').val().trim();
-      // For large datasets switch to server search:
-      // loadFromServer(q); return;
       _dt.search(q).draw();
       _info();
     });
@@ -103,7 +102,7 @@ const CustomerModal = (() => {
               data-tin="${U.esc(c.FederalTaxID)}"
               data-phone="${U.esc(c.Phone1)}"
               data-balance="${U.esc(c.CurrentAccountBalance || '')}"
-              data-salesperson="${U.esc(c.salesEmployeeDetails.SalesEmployeeName || '')}"
+              data-salesperson="${U.esc(c.salesEmployeeDetails?.SalesEmployeeName || '')}"
               >
             <td><span class="cp cp-b">${U.esc(c.CardCode || '—')}</span></td>
             <td class="fw-medium">${U.esc(c.CardName || 'N/A')}</td>
@@ -159,12 +158,12 @@ const ItemModal = (() => {
         Price:           U.num($r.data('price')),
         UomCode:         U.str($r.data('uom'), 'PCS'),
         WarehouseCode:   U.str($r.data('wh'), ''),
-        Quantity:        1,  // default qty = 1 (editable in table)
+        Quantity:        1,
       };
       if (_tk !== null) {
-        LineManager.fillRow(_tk, item);   // update existing
+        LineManager.fillRow(_tk, item);
       } else {
-        LineManager.addRow(item);         // new row
+        LineManager.addRow(item);
       }
       _bs.hide();
       _tk = null;
@@ -179,7 +178,6 @@ const ItemModal = (() => {
     });
     $('#btnItemSrch').on('click', () => {
       const q = $('#itemQ').val().trim();
-      // Server search: loadFromServer(q); return;
       _dt.search(q).draw();
       _info();
     });
@@ -286,7 +284,7 @@ const LineManager = (() => {
         <td>
           <input type="text" name="WarehouseCode[]"
                  class="form-control form-control-sm text-center l-wh"
-                 value="${U.esc(wh)}" style="width:70px;" required>
+                 value="${U.esc(wh)}" style="width:60px;">
         </td>
         <td class="text-end l-total fw-semibold text-primary">
           ${U.cur(qty * price)}
@@ -402,15 +400,23 @@ $('#soForm').on('submit', async function (e) {
     });
   });
 
+  // FIX-3: Parse SalesPersonCode to integer — SAP rejects a string value for this field.
+  const spRaw = $('[name=SalesPersonCode]').val().trim();
+  const spCode = spRaw ? parseInt(spRaw, 10) : undefined;
+
   const payload = {
-    CardCode:        $('#fCode').val().trim(),
-    CardName:        $('#fName').val().trim(),
-    DocDate:         $('[name=DocDate]').val(),
-    DocDueDate:      $('[name=DocDueDate]').val(),
-    Comments:        $('[name=Comments]').val().trim(),
-    SalesPersonCode: $('[name=SalesPersonCode]').val().trim(),
-    DocumentLines:   lines,
+    CardCode:      $('#fCode').val().trim(),
+    CardName:      $('#fName').val().trim(),
+    DocDate:       $('[name=DocDate]').val(),
+    DocDueDate:    $('[name=DocDueDate]').val(),
+    Comments:      $('[name=Comments]').val().trim(),
+    DocumentLines: lines,
   };
+
+  // Only include SalesPersonCode if we have a valid integer
+  if (spCode && !isNaN(spCode)) {
+    payload.SalesPersonCode = spCode;
+  }
 
   const $btn = $('#btnSubmit').prop('disabled', true)
     .html('<span class="spinner-border spinner-border-sm me-2"></span>Creating…');
@@ -430,7 +436,8 @@ $('#soForm').on('submit', async function (e) {
     }
 
     toast(`Sales Order #${data.DocNum || data.DocEntry} created! Sent for approval.`, 'success');
-    setTimeout(() => { window.location.href = `/sales/orders/${data.DocEntry}`; }, 1200);
+    // FIX-1: Was /sales/orders/${data.DocEntry} — wrong prefix, routes are at /orders/{id}
+    setTimeout(() => { window.location.href = `/orders/${data.DocEntry}`; }, 1200);
   } catch (err) {
     toast('Network error. Please try again.', 'danger');
     $btn.prop('disabled', false).html('<i class="bi bi-check-circle-fill me-1"></i>Create Sales Order');
@@ -507,5 +514,5 @@ $(function () {
       });
       LineManager.recalcAll();
     })();
-   }
+  }
 });

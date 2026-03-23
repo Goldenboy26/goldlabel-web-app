@@ -156,3 +156,202 @@ Traceback (most recent call last):
                    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 AttributeError: 'NoneType' object has no attribute 'get'
 2026-03-21 15:06:01,123 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'RemoteDisconnected('Remote end closed connection without response')': /b1s/v2/BusinessPartners?$select=CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode&$skip=3400
+2026-03-22 16:08:52,248 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:08:55,588 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:08:59,496 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:09:10,758 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:09:14,286 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:09:18,229 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:10:00,260 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:10:03,574 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:10:07,480 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:40:41,946 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:40:45,219 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 16:40:49,127 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 17:20:48,593 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 17:20:52,230 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 17:20:56,139 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 17:44:58,051 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 17:45:01,370 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 17:45:05,277 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 18:18:48,615 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 18:18:51,924 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 18:18:56,183 - urllib3.connectionpool - WARNING - Retrying (Retry(total=0, connect=None, read=None, redirect=None, status=None)) after connection broken by 'NameResolutionError("HTTPSConnection(host='sap-server', port=50000): Failed to resolve 'sap-server' ([Errno 11001] getaddrinfo failed)")': /b1s/v2/Orders?$filter=DocumentStatus%20eq%20'bost_Open'&$orderby=DocEntry%20desc
+2026-03-22 19:01:11,488 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 19:06:08,529 - app.utils.sap_client - WARNING - _fetch_all Orders → 400
+2026-03-22 19:11:12,603 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 19:11:12,660 - app.utils.sap_client - WARNING - _fetch_all Orders → 400
+2026-03-22 19:40:37,404 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 19:46:12,600 - app.utils.sap_client - WARNING - Create delivery failed: 404 {
+   "error" : {
+      "code" : "-2028",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Customer record not found "
+   }
+}
+
+2026-03-22 19:52:09,959 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 21:31:05,247 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 21:32:53,697 - app.utils.sap_client - WARNING - Create delivery failed: 404 {
+   "error" : {
+      "code" : "-2028",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Customer record not found "
+   }
+}
+
+2026-03-22 21:32:59,218 - app.utils.sap_client - WARNING - Create delivery failed: 404 {
+   "error" : {
+      "code" : "-2028",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Customer record not found "
+   }
+}
+
+2026-03-22 21:33:06,395 - app.utils.sap_client - WARNING - Create delivery failed: 404 {
+   "error" : {
+      "code" : "-2028",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Customer record not found "
+   }
+}
+
+2026-03-22 21:55:02,510 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 21:55:53,249 - app.routers.ui_sap_routes - INFO - api_create_delivery → CardCode=C19-00079 Lines=2
+2026-03-22 21:55:53,250 - app.utils.sap_client - INFO - create_delivery payload → {"CardCode": "C19-00079", "DocDate": "2026-03-22", "DocDueDate": "2026-03-22", "Comments": "", "DocumentLines": [{"BaseType": 17, "BaseEntry": 2165, "BaseLine": 0, "Quantity": 2, "WarehouseCode": "M-GLM"}, {"BaseType": 17, "BaseEntry": 2164, "BaseLine": 0, "Quantity": 2, "WarehouseCode": "M-GLM"}]}
+2026-03-22 22:25:45,122 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 23:28:42,073 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 23:41:12,037 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 23:52:10,125 - app.utils.sap_client - INFO - SAP login successful
+2026-03-22 23:55:48,894 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 00:15:54,421 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 00:16:13,576 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 00:17:56,434 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 00:18:02,930 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 00:18:09,028 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 01:05:31,457 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 01:05:31,518 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 01:07:30,214 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'DocStatus' of 'Document'is 
+2026-03-23 01:07:45,333 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 01:14:40,363 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 01:19:51,744 - app.routers.ui_sap_routes - INFO - api_create_delivery → CardCode=C19-00079 Lines=2
+2026-03-23 01:19:51,744 - app.utils.sap_client - INFO - create_delivery payload → {"CardCode": "C19-00079", "DocDate": "2026-03-22", "DocDueDate": "2026-03-22", "Comments": "", "DocumentLines": [{"BaseType": 17, "BaseEntry": 2163, "BaseLine": 0, "Quantity": 2, "WarehouseCode": "M-GLM"}, {"BaseType": 17, "BaseEntry": 2162, "BaseLine": 0, "Quantity": 2, "WarehouseCode": "M-GLM"}]}
+2026-03-23 20:23:58,567 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 21:38:35,226 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 21:53:27,018 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 22:06:23,932 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 22:09:35,806 - app.routers.ui_sap_routes - INFO - api_create_order → CardCode=C13-09694 Lines=1
+2026-03-23 22:09:36,200 - app.routers.ui_sap_routes - WARNING - api_create_order SAP error 400: {
+   "error" : {
+      "code" : "-10",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Invalid VAT Group "
+   }
+}
+
+2026-03-23 22:09:50,961 - app.routers.ui_sap_routes - INFO - api_create_order → CardCode=C13-09694 Lines=1
+2026-03-23 22:25:56,760 - app.routers.ui_sap_routes - INFO - api_create_order → CardCode=C00-00692 Lines=1
+2026-03-23 22:25:57,052 - app.routers.ui_sap_routes - WARNING - api_create_order SAP error 400: {
+   "error" : {
+      "code" : "-10",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Enter a valid value in \"Whse\" field  [Message 0-0]"
+   }
+}
+
+2026-03-23 22:26:04,253 - app.routers.ui_sap_routes - INFO - api_create_order → CardCode=C00-00692 Lines=1
+2026-03-23 22:43:08,558 - app.utils.sap_client - INFO - SAP login successful
+2026-03-23 23:10:16,471 - app.routers.ui_sap_routes - INFO - api_create_order → CardCode=C00-00692 Lines=1
