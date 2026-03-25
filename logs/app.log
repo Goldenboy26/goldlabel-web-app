@@ -392,3 +392,198 @@ AttributeError: 'NoneType' object has no attribute 'get'
 
 2026-03-24 00:37:45,328 - app.utils.sap_client - INFO - SAP login successful
 2026-03-24 00:40:22,884 - app.utils.sap_client - INFO - SAP login successful
+2026-03-24 00:48:04,536 - app.utils.sap_client - INFO - SAP login successful
+2026-03-24 00:48:04,598 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-24 00:48:36,484 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-24 00:48:37,621 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-24 00:48:38,452 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-24 00:48:51,524 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-24 21:24:26,921 - app.utils.sap_client - INFO - SAP login successful
+2026-03-25 06:41:17,330 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ConnectTimeoutError(<HTTPSConnection(host='27.49.48.32', port=50000) at 0x265052ae8d0>, 'Connection to 27.49.48.32 timed out. (connect timeout=60)')': /b1s/v2/Login
+2026-03-25 06:41:19,512 - app.utils.sap_client - INFO - SAP login successful
+2026-03-25 06:47:15,884 - app.utils.sap_client - INFO - SAP login successful
+2026-03-25 06:48:33,924 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ReadTimeoutError("HTTPSConnectionPool(host='27.49.48.32', port=50000): Read timed out. (read timeout=60)")': /b1s/v2/BusinessPartners?$top=1640&$select=CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode&$skip=360
+2026-03-25 06:50:15,445 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ReadTimeoutError("HTTPSConnectionPool(host='27.49.48.32', port=50000): Read timed out. (read timeout=60)")': /b1s/v2/BusinessPartners?$top=900&$select=CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode&$skip=1100
+2026-03-25 07:21:06,916 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'RemoteDisconnected('Remote end closed connection without response')': /b1s/v2/BusinessPartners?$top=1800&$select=CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode&$skip=200
+2026-03-25 07:22:23,299 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ReadTimeoutError("HTTPSConnectionPool(host='27.49.48.32', port=50000): Read timed out. (read timeout=60)")': /b1s/v2/BusinessPartners?$top=1760&$select=CardCode,CardName,Address,Phone1,FederalTaxID,CurrentAccountBalance,SalesPersonCode,GroupCode&$skip=240
+2026-03-25 07:22:58,388 - app.utils.sap_client - WARNING - _fetch_all Items → 400 {
+   "error" : {
+      "code" : "-1000",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Property 'OnHand' of 'Item'is invalid
+2026-03-25 07:23:27,451 - app.utils.sap_client - INFO - SAP login successful
+2026-03-25 07:23:36,540 - urllib3.connectionpool - WARNING - Retrying (Retry(total=2, connect=None, read=None, redirect=None, status=None)) after connection broken by 'RemoteDisconnected('Remote end closed connection without response')': /b1s/v2/VatGroups?$top=80&$select=Code,Name&$skip=20
+2026-03-25 07:23:58,587 - urllib3.connectionpool - WARNING - Retrying (Retry(total=1, connect=None, read=None, redirect=None, status=None)) after connection broken by 'ConnectTimeoutError(<HTTPSConnection(host='27.49.48.32', port=50000) at 0x2c70a7e9390>, 'Connection to 27.49.48.32 timed out. (connect timeout=60)')': /b1s/v2/VatGroups?$top=80&$select=Code,Name&$skip=20
+2026-03-25 21:03:27,385 - app.utils.sap_client - INFO - SAP login successful
+2026-03-25 21:15:38,602 - app.utils.sap_client - INFO - SAP login successful
+2026-03-25 21:21:55,873 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-25 21:22:06,266 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:10:50,305 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 04:10:50,499 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:33:23,555 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 04:33:23,639 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:33:28,268 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:51:26,992 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 04:51:27,053 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:52:44,950 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 04:52:45,005 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:56:14,524 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 04:57:40,038 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 04:57:40,095 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 05:11:31,016 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 05:11:46,914 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 05:22:44,027 - app.utils.sap_client - WARNING - _fetch_all Orders → 400 {
+   "error" : {
+      "code" : "201",
+      "details" : [
+         {
+            "code" : "",
+            "message" : ""
+         }
+      ],
+      "message" : "Cannot expand invalid navigation proper
+2026-03-26 05:22:53,523 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 05:26:25,962 - app.routers.ui_sap_routes - INFO - api_create_delivery → CardCode=C00-00692 Lines=1
+2026-03-26 06:06:14,987 - app.utils.sap_client - INFO - SAP login successful
+2026-03-26 06:25:53,974 - app.routers.ui_sap_routes - INFO - api_update_picklist: marking PL 57 as Picked with 2 lines
+2026-03-26 06:26:01,887 - app.routers.ui_sap_routes - INFO - api_update_picklist: marking PL 57 as Picked with 2 lines

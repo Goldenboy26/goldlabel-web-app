@@ -295,62 +295,45 @@ class SAPClient:
         _cache_set(cache_key, result)
         return result
 
-    """
-    FIXED get_open_orders() — drop-in replacement for sap_client.py
-    ================================================================
-
-    ROOT CAUSE (why it returns nothing):
-    ─────────────────────────────────────
-    _fetch_all() is called with:
-
-        # DocumentLines excluded from $select — use $expand instead (see FIX below)
-
-    SAP B1 Service Layer treats DocumentLines as a *navigation property*,
-    not a plain scalar field. When you list it in $select, SAP silently
-    ignores it and returns  DocumentLines: []  on every order.
-
-    Step 3 of get_open_orders then evaluates every line, finds an empty
-    list, skips every order, and the method returns [].
-
-    THE FIX — one argument removed:
-    ─────────────────────────────────────
-    Remove  select=  from the _fetch_all() call.
-    When $select is absent, SAP returns the full document including real
-    DocumentLines data.
-
-    SECONDARY FIX:
-    ─────────────────────────────────────
-    top=200 raised to top=2000 (fewer round-trips for typical datasets).
-    """
-
-    # Paste this entire method into sap_client.py, replacing the existing
-    # get_open_orders() from line 212 to line 317.
-
     def get_open_orders(self, page: int = 1, page_size: int = 50) -> Dict:
         # ── 1. Fetch ALL open Sales Orders ──────────────────────────────
-        # FIX: No select= argument.
-        # DocumentLines is a navigation property. Listing it in $select
-        # causes SAP to return DocumentLines: [] silently — so every order
-        # appears to have no lines and gets dropped.
-        orders = self._fetch_all(
+        # NOTE: SAP B1 SL does NOT support $expand on collection endpoints —
+        # passing $expand=DocumentLines to Orders?$filter=... → 400 error.
+        # Fix: fetch slim order list first (with $select for speed), then
+        # fetch each order individually (single-entity DOES return DocumentLines).
+        slim_orders = self._fetch_all(
             "Orders",
             extra_params={
                 "$filter": "DocumentStatus eq 'bost_Open'",
                 "$orderby": "DocEntry desc",
-                "$expand": "DocumentLines",
+                "$select": "DocEntry,DocNum,DocDate,DocDueDate,CardCode,CardName,DocTotal,DocumentStatus",
             },
             top=2000,
         )
+
+        # Fetch full document (with DocumentLines) for each open order
+        orders: List[Dict] = []
+        for slim in slim_orders:
+            entry = slim.get("DocEntry")
+            if not entry:
+                continue
+            resp = self._get(f"Orders({entry})")
+            if resp and resp.status_code == 200:
+                orders.append(resp.json())
+            else:
+                orders.append(slim)  # fallback: slim order, DocumentLines will be empty
 
         # ── 2. Build released-qty map ────────────────────────────────────
         released_map: Dict = {}
         try:
             # FIX: PickListsLines is a nav property — $select silently empties it.
             # Use _fetch_all without $select, paginate fully.
+            # Exclude both Released and Picked pick list lines from open orders
+            # (SAP does not reduce OpenQuantity until Delivery is posted)
             pl_list = self._fetch_all(
                 "PickLists",
-                extra_params={"$filter": "Status eq 'ps_Released'"},
-                top=100,
+                extra_params={"$filter": "Status eq 'ps_Released' or Status eq 'ps_Picked'"},
+                top=200,
             )
             if pl_list is not None:
                 for pl in pl_list:
@@ -653,13 +636,14 @@ class SAPClient:
         # ── Fetch each SO once and cache it ──
         orders: Dict[int, Dict] = {}
         for entry in order_entries:
-            so_resp = self._get(
-                f"Orders({entry})",
-                params={"$expand": "DocumentLines",
-                        "$select": "DocNum,DocEntry,CardCode,CardName,SalesPersonCode"}
-            )
+            # Fetch single-entity SO — DocumentLines are included by default.
+            # Do NOT pass $expand on some SAP SL versions it causes 400.
+            so_resp = self._get(f"Orders({entry})")
             if so_resp and so_resp.status_code == 200:
                 orders[int(entry)] = so_resp.json()
+            else:
+                logger.warning("get_picklists_release: could not fetch Orders(%s): %s",
+                                entry, getattr(so_resp, 'status_code', 'no response'))
 
         # ── Build cross-picklist reserved-qty map ──────────────────────
         # For each (OrderEntry, OrderRowID), sum ReleasedQuantity across ALL
@@ -703,11 +687,15 @@ class SAPClient:
                 ln["DocNum"]   = so.get("DocNum")
 
                 # ── Enrich with the matching SO line ──
+                # Primary match: LineNum == OrderRowID (SAP standard)
+                doc_lines = so.get("DocumentLines", [])
                 so_line = next(
-                    (l for l in so.get("DocumentLines", [])
-                     if int(l.get("LineNum", -1)) == int(row_id)),
+                    (l for l in doc_lines if int(l.get("LineNum", -1)) == int(row_id)),
                     None
                 )
+                # Fallback: treat OrderRowID as 0-based index into DocumentLines
+                if so_line is None and 0 <= int(row_id) < len(doc_lines):
+                    so_line = doc_lines[int(row_id)]
                 if so_line:
                     ln["ItemCode"]      = so_line.get("ItemCode")
                     ln["Description"]   = so_line.get("ItemDescription")
@@ -739,6 +727,79 @@ class SAPClient:
 
         return picklists
 
+    def get_picklists_picked(self) -> List[Dict]:
+        """
+        Return all Picked (ps_Picked) pick lists, enriched same as release.
+        """
+        if not self.ensure_authenticated():
+            return []
+
+        picklists = self._fetch_all(
+            "PickLists",
+            extra_params={
+                "$filter": "Status eq 'ps_Picked'",
+                "$orderby": "Absoluteentry desc",
+            },
+            top=100,
+        )
+        if not picklists:
+            return []
+
+        # Collect SO entries
+        order_entries: set = set()
+        for pl in picklists:
+            for ln in pl.get("PickListsLines", []):
+                if ln.get("OrderEntry"):
+                    order_entries.add(ln["OrderEntry"])
+
+        orders: Dict[int, Dict] = {}
+        for entry in order_entries:
+            so_resp = self._get(f"Orders({entry})")
+            if so_resp and so_resp.status_code == 200:
+                orders[int(entry)] = so_resp.json()
+            else:
+                logger.warning("get_picklists_picked: could not fetch Orders(%s): %s",
+                                entry, getattr(so_resp, 'status_code', 'no response'))
+
+        for pl in picklists:
+            for ln in pl.get("PickListsLines", []):
+                entry  = ln.get("OrderEntry")
+                row_id = ln.get("OrderRowID")
+                so     = orders.get(int(entry)) if entry is not None else None
+                if not so:
+                    ln.setdefault("CardCode",    None)
+                    ln.setdefault("CardName",    None)
+                    ln.setdefault("DocNum",      None)
+                    ln.setdefault("ItemCode",    None)
+                    ln.setdefault("Description", None)
+                    ln.setdefault("WarehouseCode", None)
+                    ln.setdefault("PickQty",     ln.get("ReleasedQuantity", 0))
+                    ln.setdefault("PickedQty",   ln.get("PickedQuantity", 0))
+                    continue
+                ln["CardCode"] = so.get("CardCode")
+                ln["CardName"] = so.get("CardName")
+                ln["DocNum"]   = so.get("DocNum")
+                doc_lines = so.get("DocumentLines", [])
+                so_line = next(
+                    (l for l in doc_lines if int(l.get("LineNum", -1)) == int(row_id)),
+                    None
+                )
+                if so_line is None and 0 <= int(row_id) < len(doc_lines):
+                    so_line = doc_lines[int(row_id)]
+                if so_line:
+                    ln["ItemCode"]      = so_line.get("ItemCode")
+                    ln["Description"]   = so_line.get("ItemDescription")
+                    ln["WarehouseCode"] = so_line.get("WarehouseCode")
+                    ln["PickQty"]       = float(ln.get("ReleasedQuantity") or 0)
+                    ln["PickedQty"]     = float(ln.get("PickedQuantity")   or 0)
+                else:
+                    ln.setdefault("ItemCode",    None)
+                    ln.setdefault("Description", None)
+                    ln.setdefault("WarehouseCode", None)
+                    ln.setdefault("PickQty",     ln.get("ReleasedQuantity", 0))
+                    ln.setdefault("PickedQty",   ln.get("PickedQuantity", 0))
+        return picklists
+
     def _enrich_picklist_lines(self, lines: List[Dict]) -> None:
         """
         In-place enrichment for single picklist views (detail page).
@@ -749,11 +810,8 @@ class SAPClient:
             row_id = line.get("OrderRowID")
             if not entry or row_id is None:
                 continue
-            so_resp = self._get(
-                f"Orders({entry})",
-                params={"$expand": "DocumentLines",
-                        "$select": "DocNum,CardCode,CardName"}
-            )
+            # Fetch single SO — DocumentLines included by default; skip $expand.
+            so_resp = self._get(f"Orders({entry})")
             if so_resp and so_resp.status_code == 200:
                 so = so_resp.json()
                 line["CardCode"] = so.get("CardCode")
@@ -764,6 +822,8 @@ class SAPClient:
                     (l for l in so_lines if int(l.get("LineNum", -1)) == int(row_id)),
                     None
                 )
+                if matched is None and 0 <= int(row_id) < len(so_lines):
+                    matched = so_lines[int(row_id)]
                 if matched:
                     line["ItemCode"]       = matched.get("ItemCode")
                     line["ItemDescription"] = matched.get("ItemDescription")

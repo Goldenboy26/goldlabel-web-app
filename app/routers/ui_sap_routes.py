@@ -102,9 +102,6 @@ async def invoice_prev_test(request: Request, id: int):
     return JSONResponse(content=sap_client.get_adjacent_invoices(id, direction="prev"))
 
 
-# FIX-5: was "invoices_list_test" which clashed with "invoice_detail_test" at /invoices/{id}/test
-# Both existed with the route name "invoices_list_test"; FastAPI raises duplicate name error on startup.
-# Renamed to avoid the crash.
 @ui_sap_router.get("/invoices/test", name="invoices_list_test2")
 async def invoices_list_test(request: Request):
     return JSONResponse(content=sap_client.get_all_invoices())
@@ -115,8 +112,6 @@ async def invoice_detail_test(request: Request, id: int):
     return JSONResponse(content=sap_client.get_invoice_by_id(id))
 
 
-# FIX-4: Moved /picklists/{id}/test ABOVE the catch-all /picklists/{id} — already was correct
-# but kept here for clarity.
 @ui_sap_router.get("/picklists/{id}/test", name="picklist_detail_test")
 async def picklist_detail_test(request: Request, id: int):
     return JSONResponse(content=sap_client.get_pick_list_by_id(id))
@@ -129,7 +124,6 @@ async def credit_memos_list_test(request: Request):
 
 # ══════════════════════════════════════════════════════
 # PICK & PACK — JSON API ENDPOINTS
-# Called by pick_and_pack.html JavaScript
 # ══════════════════════════════════════════════════════
 
 @ui_sap_router.get("/api/orders/open", name="api_open_orders")
@@ -140,20 +134,29 @@ async def api_open_orders(
     """
     Open Sales Orders for Pick & Pack — paginated, excluding lines already
     covered by Released pick lists.
-    Returns: { orders, page, page_size, total_lines, has_more }
     """
-    result = sap_client.get_open_orders(page=page, page_size=page_size)
-    if result is None:
-        return JSONResponse({"orders": [], "error": "SAP connection failed"}, status_code=502)
-    return JSONResponse(result)
+    try:
+        result = sap_client.get_open_orders(page=page, page_size=page_size)
+        if result is None:
+            return JSONResponse(
+                {"orders": [], "total_lines": 0, "has_more": False,
+                 "error": "SAP connection failed"},
+                status_code=502,
+            )
+        result.setdefault("orders", [])
+        result.setdefault("total_lines", 0)
+        result.setdefault("has_more", False)
+        return JSONResponse(result)
+    except Exception as e:
+        logger.exception("api_open_orders error: %s", e)
+        return JSONResponse(
+            {"orders": [], "total_lines": 0, "has_more": False, "error": str(e)},
+            status_code=500,
+        )
 
 
 @ui_sap_router.get("/api/customers", name="api_customers")
 async def api_customers():
-    """
-    All Business Partners for the Customer filter modal.
-    Returns slim payload: CardCode + CardName only (fast to render in the browser).
-    """
     try:
         raw = sap_client.get_business_partners()
         slim = [
@@ -177,14 +180,16 @@ async def api_customers():
 
 @ui_sap_router.get("/api/items", name="api_items")
 async def api_items():
-    """
-    All active Items for the Items filter modal.
-    Only returns ItemCode + ItemName to keep the payload small.
-    """
     try:
         raw = sap_client.get_items()
         slim = [
-            {"ItemCode": it.get("ItemCode"), "ItemName": it.get("ItemName") or it.get("ItemCode", "")}
+            {
+                "ItemCode":   it.get("ItemCode"),
+                "ItemName":   it.get("ItemName") or it.get("ItemCode", ""),
+                "OnHand":     round(float(it.get("OnHand") or it.get("QuantityOnStock") or 0), 2),
+                "BuyUnitMsr": it.get("BuyUnitMsr") or "PCS",
+                "DfltWH":     it.get("DfltWH") or it.get("DefaultWarehouse") or "",
+            }
             for it in (raw or [])
             if it.get("ItemCode")
         ]
@@ -193,24 +198,13 @@ async def api_items():
         logger.exception("api_items error: %s", e)
         return JSONResponse({"value": [], "error": str(e)}, status_code=500)
 
-# ──────────────────────────────────────────────────────────────────
-# CREATE SO — Supporting API endpoints
-# These feed the enhanced item lines in create_sales_order.html
-# ──────────────────────────────────────────────────────────────────
 
 @ui_sap_router.get("/api/items/{item_code}", name="api_item_detail")
 async def api_item_detail(item_code: str):
-    """
-    Full item details for the Create SO line row.
-    Returns VATGroupCode, DefaultWarehouse, SalesUnit, SalesPrice,
-    PriceList (default list number), and ItemPrices[].
-    Called by create_sales_order.js on ItemCode blur.
-    """
     try:
         item = sap_client.get_item_by_code(item_code)
         if not item:
             return JSONResponse({"error": f"Item {item_code} not found"}, status_code=404)
-
         prices = []
         for p in (item.get("ItemPrices") or []):
             prices.append({
@@ -218,7 +212,6 @@ async def api_item_detail(item_code: str):
                 "Price":     float(p.get("Price") or 0),
                 "Currency":  p.get("Currency", ""),
             })
-
         return JSONResponse({
             "ItemCode":         item.get("ItemCode"),
             "ItemName":         item.get("ItemName"),
@@ -236,81 +229,56 @@ async def api_item_detail(item_code: str):
 
 @ui_sap_router.get("/api/vat-groups", name="api_vat_groups")
 async def api_vat_groups():
-    """
-    All VAT/Tax groups for the Tax Code dropdown on SO lines.
-    Returns: [ { Code, Name, Rate } ]
-    """
     try:
-        raw = sap_client.get_tax_codes()
-        groups = [
-            {
-                "Code": g.get("Code", ""),
-                "Name": g.get("Name", ""),
-                "Rate": float(g.get("Rate") or 0),
-            }
-            for g in (raw or [])
-        ]
-        return JSONResponse({"value": groups})
+        raw = sap_client.get_vat_groups() or []
+        return JSONResponse({"value": raw})
     except Exception as e:
-        logger.exception("api_vat_groups error: %s", e)
         return JSONResponse({"value": [], "error": str(e)}, status_code=500)
 
 
 @ui_sap_router.get("/api/warehouses", name="api_warehouses")
 async def api_warehouses():
-    """
-    All warehouses for the Warehouse picker modal on SO lines.
-    Returns: [ { WarehouseCode, WarehouseName } ]
-    """
     try:
-        raw = sap_client.get_warehouses()
-        whs = [
-            {
-                "WarehouseCode": w.get("WarehouseCode", ""),
-                "WarehouseName": w.get("WarehouseName", ""),
-            }
-            for w in (raw or [])
-        ]
-        return JSONResponse({"value": whs})
+        raw = sap_client.get_warehouses() or []
+        return JSONResponse({"value": raw})
     except Exception as e:
-        logger.exception("api_warehouses error: %s", e)
         return JSONResponse({"value": [], "error": str(e)}, status_code=500)
 
 
 @ui_sap_router.get("/api/price-lists", name="api_price_lists")
 async def api_price_lists():
-    """
-    All Price Lists from SAP — populates the Price List dropdown on SO lines.
-    Returns: [ { PriceListNo, PriceListName } ]
-    """
     try:
-        raw = sap_client._fetch_all("PriceLists", select="PriceListNo,PriceListName", top=50)
-        lists = [
-            {
-                "PriceListNo":   p.get("PriceListNo"),
-                "PriceListName": p.get("PriceListName", ""),
-            }
-            for p in (raw or [])
-        ]
-        return JSONResponse({"value": lists})
+        raw = sap_client.get_price_lists() or []
+        return JSONResponse({"value": raw})
     except Exception as e:
-        logger.exception("api_price_lists error: %s", e)
         return JSONResponse({"value": [], "error": str(e)}, status_code=500)
-
 
 
 @ui_sap_router.get("/api/picklists/release", name="api_picklist_release")
 async def api_picklists_release():
     """Released pick lists, each line enriched with CardCode, CardName, ItemCode, etc."""
-    picklists = sap_client.get_picklists_release()
-    return JSONResponse({"value": picklists or []})
+    try:
+        picklists = sap_client.get_picklists_release()
+        return JSONResponse({"value": picklists or []})
+    except Exception as e:
+        logger.exception("api_picklists_release error: %s", e)
+        return JSONResponse({"value": [], "error": str(e)}, status_code=500)
+
+
+@ui_sap_router.get("/api/picklists/picked", name="api_picklist_picked")
+async def api_picklists_picked():
+    try:
+        picklists = sap_client.get_picklists_picked()
+        return JSONResponse({"value": picklists or []})
+    except Exception as e:
+        logger.exception("api_picklists_picked error: %s", e)
+        return JSONResponse({"error": str(e)}, status_code=500)
 
 
 @ui_sap_router.post("/api/picklists", name="api_create_picklist")
 async def api_create_picklist(request: Request):
     """
     Create a PickList in SAP then explicitly set Status=ps_Released.
-    SAP usually auto-releases on creation but we patch to be safe.
     """
     sap_client.ensure_authenticated()
     try:
@@ -327,10 +295,13 @@ async def api_create_picklist(request: Request):
             )
 
         created  = resp.json()
-        pick_id  = created.get("Absoluteentry")
+        pick_id  = created.get("Absoluteentry") or created.get("AbsoluteEntry")
         if pick_id:
+            pick_id = int(pick_id)
+            created["Absoluteentry"] = pick_id
             sap_client.update_pick_list(pick_id, {"Status": "ps_Released"})
 
+        sap_client.invalidate_cache()
         return JSONResponse(created, status_code=201)
 
     except Exception as e:
@@ -340,13 +311,93 @@ async def api_create_picklist(request: Request):
 
 @ui_sap_router.patch("/api/picklists/{pick_id}", name="api_update_picklist")
 async def api_update_picklist(pick_id: int, request: Request):
-    """PATCH a pick list — update PickedQuantity on lines and/or Status."""
+    """
+    PATCH a pick list.
+
+    Modes:
+    1. Plain update  →  { "Status": "ps_Released" }
+    2. Mark Picked   →  { "Status": "ps_Picked", "lines": [{OrderRowID, PickedQuantity}, …] }
+       "lines" is optional — omit to pick all at full ReleasedQuantity.
+
+    SAP B1 SL -2007 root cause: sending read-only fields (OrderEntry,
+    ReleasedQuantity) in PickListsLines during a PATCH causes an internal
+    error.  Fix: send ONLY PickedQuantity (and optionally OrderRowID to
+    identify the line) — nothing else.
+    """
     try:
-        payload = await request.json()
-        ok = sap_client.update_pick_list(pick_id, payload)
+        body = await request.json()
+        status_val = body.get("Status")
+
+        # ── Case: mark as Picked ──────────────────────────────────────
+        if status_val == "ps_Picked":
+            frontend_lines = body.get("lines")  # optional [{OrderRowID, PickedQuantity}]
+
+            # Fetch the live pick list so we know every line's ReleasedQuantity
+            pl_resp = sap_client._get(f"PickLists({pick_id})")
+            if not pl_resp or pl_resp.status_code != 200:
+                err = getattr(pl_resp, "text", "Could not fetch pick list")
+                logger.error("api_update_picklist: fetch PL %s failed: %s", pick_id, err[:200])
+                return JSONResponse({"error": f"Could not fetch pick list {pick_id}"}, status_code=502)
+
+            pl_data        = pl_resp.json()
+            existing_lines = pl_data.get("PickListsLines", [])
+            if not existing_lines:
+                return JSONResponse({"error": "Pick list has no lines."}, status_code=400)
+
+            # Build lookup: OrderRowID → PickedQuantity from frontend (partial pick)
+            frontend_map: dict = {}
+            if frontend_lines:
+                for fl in frontend_lines:
+                    rid = fl.get("OrderRowID")
+                    qty = fl.get("PickedQuantity")
+                    if rid is not None and qty is not None:
+                        frontend_map[int(rid)] = float(qty)
+
+            # ── CRITICAL: send ONLY PickedQuantity per line.
+            # Do NOT include OrderEntry, ReleasedQuantity, or any other
+            # read-only field — SAP throws -2007 if you do.
+            patch_lines = []
+            for ln in existing_lines:
+                row_id   = ln.get("OrderRowID")
+                released = float(ln.get("ReleasedQuantity") or 0)
+                picked   = frontend_map.get(int(row_id), released) if row_id is not None else released
+                patch_lines.append({
+                    "OrderRowID":     row_id,
+                    "PickedQuantity": picked,
+                })
+
+            patch_payload = {
+                "Status":         "ps_Picked",
+                "PickListsLines": patch_lines,
+            }
+
+            logger.info(
+                "api_update_picklist: PATCH PL %s → ps_Picked, %d lines, payload=%s",
+                pick_id, len(patch_lines), patch_payload
+            )
+
+            resp = sap_client._patch(f"PickLists({pick_id})", patch_payload)
+            if resp is not None and resp.status_code == 204:
+                sap_client.invalidate_cache()
+                return JSONResponse({"status": "ok", "pick_id": pick_id, "lines_patched": len(patch_lines)})
+
+            # Surface the real SAP error
+            sap_err = "SAP PATCH failed"
+            if resp is not None:
+                try:
+                    sap_err = resp.json().get("error", {}).get("message", {}).get("value", resp.text[:400])
+                except Exception:
+                    sap_err = resp.text[:400] if resp.text else sap_err
+                logger.warning("api_update_picklist SAP error %s: %s", resp.status_code, sap_err)
+            return JSONResponse({"error": sap_err}, status_code=400)
+
+        # ── Case: any other PATCH ──────────────────────────────────────
+        ok = sap_client.update_pick_list(pick_id, body)
         if ok:
+            sap_client.invalidate_cache()
             return JSONResponse({"status": "ok"})
         return JSONResponse({"error": "SAP PATCH failed"}, status_code=400)
+
     except Exception as e:
         logger.exception("api_update_picklist error: %s", e)
         return JSONResponse({"error": str(e)}, status_code=500)
@@ -357,7 +408,7 @@ async def api_create_delivery(request: Request):
     """
     Post a Delivery Note to SAP B1.
 
-    Expected payload from the frontend:
+    Expected payload:
     {
       "CardCode":   "C19-00079",
       "DocDate":    "2026-03-22",
@@ -373,6 +424,7 @@ async def api_create_delivery(request: Request):
         }
       ]
     }
+    Supports partial delivery — just pass the subset of lines you want to deliver.
     """
     try:
         payload = await request.json()
@@ -389,19 +441,14 @@ async def api_create_delivery(request: Request):
         if not lines:
             return JSONResponse({"error": "No DocumentLines in delivery payload."}, status_code=400)
 
-        logger.info(
-            "api_create_delivery → CardCode=%s Lines=%d",
-            card_code, len(lines)
-        )
+        logger.info("api_create_delivery → CardCode=%s Lines=%d", card_code, len(lines))
 
-        # FIX-3: Call _post directly so we can surface the real SAP error body.
-        # Previously create_delivery() returned None on failure, losing the SAP error message.
         resp = sap_client._post("DeliveryNotes", payload)
 
         if resp is not None and resp.status_code == 201:
+            sap_client.invalidate_cache()
             return JSONResponse(resp.json(), status_code=201)
 
-        # Pull the real SAP error from the response body
         sap_error = "SAP rejected the delivery."
         if resp is not None:
             try:
@@ -421,50 +468,19 @@ async def api_create_delivery(request: Request):
 # SALES ORDERS — UI Pages + API
 # ══════════════════════════════════════════════════════
 
-# FIX-1: POST /api/orders was missing entirely.
-# create_sales_order.js submits here (fetch('/api/orders', {method:'POST',...}))
-# but no route existed — every SO creation silently failed with a 404/405.
 @ui_sap_router.post("/api/orders", name="api_create_order")
 async def api_create_order(request: Request):
-    """
-    Create a Sales Order in SAP B1.
-
-    Expected JSON payload mirrors the SAP Orders entity:
-    {
-      "CardCode":        "C19-00079",
-      "CardName":        "UNIACE MART",
-      "DocDate":         "2026-03-23",
-      "DocDueDate":      "2026-03-23",
-      "NumAtCard":       "PO-2026-001",   ← customer reference / PO number
-      "Comments":        "...",
-      "SalesPersonCode": 5,          ← must be integer
-      "DocumentLines": [
-        {
-          "ItemCode":        "AGR",
-          "ItemDescription": "...",
-          "Quantity":        2,
-          "UnitPrice":       100.00,
-          "WarehouseCode":   "WH01",
-          "UomCode":         "PCS"
-        }
-      ]
-    }
-    """
     try:
         payload = await request.json()
 
-        # Guard: CardCode required
         card_code = (payload.get("CardCode") or "").strip()
         if not card_code:
             return JSONResponse({"error": "CardCode is required."}, status_code=400)
 
-        # Guard: at least one line
         lines = payload.get("DocumentLines") or []
         if not lines:
             return JSONResponse({"error": "DocumentLines cannot be empty."}, status_code=400)
 
-        # FIX-2: SalesPersonCode must be int — the JS form sends it as a string,
-        # which SAP rejects with a type-mismatch error.
         sp_raw = payload.get("SalesPersonCode")
         if sp_raw is not None and sp_raw != "":
             try:
@@ -474,21 +490,18 @@ async def api_create_order(request: Request):
         else:
             payload.pop("SalesPersonCode", None)
 
-        # NumAtCard — customer reference / PO number (optional but pass it if provided)
         num_at_card = (payload.get("NumAtCard") or "").strip()
         if num_at_card:
             payload["NumAtCard"] = num_at_card
         else:
-            payload.pop("NumAtCard", None)   # don't send empty string to SAP
+            payload.pop("NumAtCard", None)
 
-        # Remove empty/None fields SAP won't accept
         for field in ("CardName",):
             if not payload.get(field):
                 payload.pop(field, None)
 
         logger.info("api_create_order → CardCode=%s Lines=%d", card_code, len(lines))
 
-        # Use _post directly to surface the full SAP error on failure
         resp = sap_client._post("Orders", payload)
 
         if resp is not None and resp.status_code == 201:
@@ -511,11 +524,10 @@ async def api_create_order(request: Request):
 
 @ui_sap_router.get("/orders/create", name="create_order_detail")
 async def create_sales_order_detail(request: Request):
-    # Data is loaded lazily via /api/customers and /api/items JS calls.
-    # Do NOT fetch customers/items here — it blocks the page for 5-10s.
+    from datetime import date as _date
     return templates.TemplateResponse(
         "create_sales_order.html",
-        _ctx(request),
+        _ctx(request, today=_date.today().isoformat(), customers=[], items=[]),
     )
 
 
@@ -535,10 +547,6 @@ async def open_orders_page(request: Request):
 
 @ui_sap_router.get("/orders", name="orders_list")
 async def sales_orders_list(request: Request, filter: str = "all"):
-    """
-    Page shell only — data is loaded async via /api/orders/list.
-    This makes the page appear instantly; the table populates in the background.
-    """
     return templates.TemplateResponse(
         "sales_orders.html",
         _ctx(request, active_filter=filter),
@@ -547,10 +555,6 @@ async def sales_orders_list(request: Request, filter: str = "all"):
 
 @ui_sap_router.get("/api/orders/list", name="api_orders_list")
 async def api_orders_list(filter: str = "all"):
-    """
-    JSON endpoint for the sales orders table.
-    Called by the browser after the page shell renders.
-    """
     try:
         if filter == "open":
             data = sap_client.get_open_orders_no_picklist()
@@ -614,7 +618,7 @@ async def sales_order_prev(request: Request, id: int):
 
 @ui_sap_router.get("/orders/{id}", name="order_detail")
 async def sales_order_detail(request: Request, id: int):
-    doc     = sap_client.get_sales_order_by_id(id)  # SalesPersonName resolved inside
+    doc     = sap_client.get_sales_order_by_id(id)
     next_pl = sap_client.get_adjacent_pick_list(id, "next")
     prev_pl = sap_client.get_adjacent_pick_list(id, "prev")
     return templates.TemplateResponse(
@@ -637,9 +641,7 @@ async def pick_and_pack(request: Request):
 
 # ══════════════════════════════════════════════════════
 # PICK LISTS — UI Pages
-# FIX-4: Static paths (/picklists/test, /picklists/first, /picklists/last) MUST come
-# before the dynamic /picklists/{id} route, otherwise FastAPI routes "first"/"last"/"test"
-# as an integer id and raises a 422 Unprocessable Entity.
+# Static paths MUST come before the dynamic /picklists/{id} route.
 # ══════════════════════════════════════════════════════
 
 @ui_sap_router.get("/picklists/test", name="picklists_list_test")
