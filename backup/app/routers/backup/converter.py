@@ -1,0 +1,134 @@
+from fastapi import FastAPI, APIRouter, Request, File, Query, UploadFile
+from fastapi.templating import Jinja2Templates
+from fastapi.openapi.docs import get_swagger_ui_html
+from fastapi.responses import HTMLResponse
+from converter.converter import xml_file, alfamart_xml, super8_xml, ultramega_xml, puregold_v4_xml, puregold_v1_xml, \
+    ever_xml, shopee_to_xml, lazada_to_xml, tiktok_excel_to_xml, suy_sing_to_xml, sm_v2_xml, waltermart_xml, alfamart_v2_xml
+from app.utils.index import human_readable_size, response
+from typing import List
+
+app = FastAPI()
+converter_router = APIRouter()
+templates = Jinja2Templates(directory="src")
+
+
+@converter_router.get("/docs", include_in_schema=False)
+async def swagger_ui():
+    html = get_swagger_ui_html(
+        openapi_url=app.openapi_url,
+        title="-"
+    )
+
+    html_str = html.body.decode("utf-8")
+    html_str = html_str.replace(
+        "</head>",
+        "<script>document.title='Converter';</script></head>"
+    )
+
+    return HTMLResponse(content=html_str)
+
+
+# Health check
+@converter_router.get("/health")
+def check():
+    return {"message": "OK"}
+
+
+# ok
+@converter_router.post("/converter/sm")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, xml_file)
+
+# ok
+@converter_router.post("/converter/wm")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("json", description="Response type: json or xml")):
+    return await response(files, response_type, waltermart_xml)
+
+@converter_router.post("/converter/wm_xmas")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("json", description="Response type: json or xml")):
+    return await response(files, response_type, waltermart_xml)
+
+# ok
+@converter_router.post("/converter/sm_v2")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, sm_v2_xml)
+
+
+# ok
+@converter_router.post("/converter/ultramega")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, ultramega_xml)
+
+
+# ok
+@converter_router.post("/converter/tiktok")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, tiktok_excel_to_xml)
+
+
+# ok
+@converter_router.post("/converter/lazada")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, lazada_to_xml)
+
+
+# ok
+@converter_router.post("/converter/shopee")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, shopee_to_xml)
+
+
+# ok
+@converter_router.post("/converter/ever")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, ever_xml)
+
+
+# ok
+@converter_router.post("/converter/puregold_v1")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, puregold_v1_xml)
+
+
+# ok
+@converter_router.post("/converter/puregold_v4")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, puregold_v4_xml)
+
+
+# ok
+@converter_router.post("/converter/super8")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, super8_xml)
+
+
+# ok
+@converter_router.post("/converter/alfamart")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, alfamart_xml)
+
+# ok
+@converter_router.post("/converter/alfamart_v2")
+async def upload_file(files: List[UploadFile] = File(...),
+                      response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, alfamart_v2_xml)
+
+
+# ok
+@converter_router.post("/converter/suy_sing")
+async def upload_zip(files: List[UploadFile] = File(...),
+                     response_type: str = Query("xml", description="Response type: json or xml")):
+    return await response(files, response_type, suy_sing_to_xml)

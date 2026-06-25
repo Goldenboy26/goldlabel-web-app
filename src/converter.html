@@ -1,0 +1,149 @@
+{% extends './layout/layout.html' %}
+
+{% block content %}
+<!--begin::App Main-->
+<main class="app-main">
+    <!--begin::App Content Header-->
+    <div class="app-content-header">
+        <!--begin::Container-->
+        <div class="container-fluid">
+            <!--begin::Row-->
+            <div class="row">
+                <div class="col-sm-6">
+                    <h3 class="mb-0">Converter</h3>
+                </div>
+                <div class="col-sm-6">
+                    <ol class="breadcrumb float-sm-end">
+                        <li class="breadcrumb-item"><a href="/dashboard">Home</a></li>
+                        <li class="breadcrumb-item active" aria-current="page">Converter</li>
+                    </ol>
+                </div>
+            </div>
+            <!--end::Row-->
+        </div>
+        <!--end::Container-->
+    </div>
+    <!--end::App Content Header-->
+
+
+    <!--begin::App Content-->
+    <div class="app-content">
+        <!--begin::Container-->
+        <div class="container-fluid">
+            <div class="row">
+
+                <div class="upload-section">
+
+                    <form id="uploadForm" enctype="multipart/form-data">
+                        <div class="form-group">
+                            <label for="platform">Select Platform:</label>
+                            <select name="platform" id="platform" required class="form-control">
+                                <option value="" disabled selected>-- Choose Platform --</option>
+
+                                <option value="" disabled>-- SAP --</option>
+                                <option value="alfamart_v2">(SAP) AlfaMart V2 - XML</option>
+                                <option value="ever">(SAP) Ever - Excel</option>
+                                <option value="lazada">(SAP) Lazada - Excel</option>
+                                <option value="puregold_v1">(SAP) Puregold V1 - XML</option>
+                                <option value="puregold_v4">(SAP) Puregold V4 - XML</option>
+                                <option value="shopee">(SAP) Shopee - Excel</option>
+                                <option value="sm_v1_sap_xml">(SAP) SM V1 - XML</option>
+                                <option value="sm_v2">(SAP) SM V2 - XML</option>
+                                <option value="super_8">(SAP) Super 8 - ZIP File of CSV</option>
+                                <option value="suy_sing">(SAP) Suy Sing - ZIP File of XML</option>
+                                <option value="tiktok">(SAP) Tiktok - Excel</option>
+                                <option value="ultramega">(SAP) Ultramega - ZIP File of XML</option>
+                                <option value="waltermart">(SAP) WalterMart - ZIP File of XML</option>
+
+                                <option value="" disabled>-- ADRE --</option>
+                                <option value="alfamart">(ADRE) AlfaMart - XML</option>
+                                <option value="sm_grn">(ADRE) SM GRN - XML</option>
+                                <option value="sm_v1">(ADRE) SM V1 - XML</option>
+                                <option value="waltermart_adre">(ADRE) WalterMart</option>
+<!--                                <option value="other_xml">Other XML (XML)</option>-->
+                            </select>
+                        </div>
+
+                        <div class="form-group mt-2">
+                            <label for=fileInput> Choose your File: </label>
+                            <input type="file" name="file" class="d-block" id="fileInput" required>
+                        </div>
+
+                        <button type="submit" id="uploadBtn" class="mt-4 px-2 py-1 rounded-2 btn btn-secondary">Convert and
+                            Download</button>
+                    </form>
+
+                    <div id="statusMessage" style="margin-top: 10px;"></div>
+
+                    <div class="row mt-5">
+                        <div>
+                            <a href="{{ url_for('static', path='/user_manual/User Manual Website Gold Label Converter.pdf') }}"
+                                download> Download </a>
+                            <span> - User Manual on how to convert</span>
+                        </div>
+                        <div>
+                            <a href="{{ url_for('static', path='/user_manual/User Manual Website Gold Label Converter.pdf') }}"
+                                target="_blank"> View </a>
+                            <span> - User Manual on how to convert</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <!--end::Container-->
+    </div>
+    <!--end::App Content-->
+</main>
+<!--end::App Main-->
+
+<script>
+    document.getElementById('uploadForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+
+        const platform = document.getElementById('platform').value;
+        const fileInput = document.getElementById('fileInput');
+        const statusMessage = document.getElementById('statusMessage');
+        const btn = document.getElementById('uploadBtn');
+
+        if (fileInput.files.length === 0) {
+            alert("Please select a file first.");
+            return;
+        }
+
+        btn.disabled = true;
+        statusMessage.innerText = "Processing... Please wait.";
+
+        const formData = new FormData();
+        formData.append("files", fileInput.files[0]);
+        formData.append("platform", platform);
+
+        try {
+            const response = await fetch("/upload", {
+                method: "POST",
+                body: formData
+            });
+
+            if (response.ok) {
+                const blob = await response.blob();
+                const url = window.URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `${platform}_converted_${new Date().getTime()}.xml`;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+
+                statusMessage.innerHTML = "<span style='color: green;'>Success! File downloaded.</span>";
+            } else {
+                const errorData = await response.json();
+                console.log(errorData)
+                statusMessage.innerHTML = `<span style='color: red;'>Something went wrong. Please contact your System Admin</span>`;
+            }
+        } catch (error) {
+            statusMessage.innerHTML = "<span style='color: red;'>Server Error. Connection failed.</span>";
+        } finally {
+            btn.disabled = false;
+        }
+    });
+</script>
+{% endblock %}

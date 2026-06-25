@@ -1,0 +1,6 @@
+
+# Online Machine
+pip download -r requirements.txt -d offline_packages
+
+# Offline Machine
+pip install --no-index --find-links=offline_packages -r requirements.txt
