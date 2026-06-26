@@ -2173,14 +2173,25 @@ async def waltermart_xml(uploaded_file):
 
             first_row = rows[0]
 
-            location = (
-                getName(first_row, "company")
-                .replace(",", "")
-                + " - "
-                + getName(first_row, "location")
+            # location = (
+            #     getName(first_row, "company")
+            #     .replace(",", "")
+            #     + " - "
+            #     + getName(first_row, "location")
+            #         .replace("WALTERMART-", "")
+            #         .replace(" WM ", '')
+            #         .replace(" PROD", '')
+            # )
+
+            location = " ".join((
+                    getName(first_row, "company")
+                    .replace(",", "")
+                    + " - "
+                    + getName(first_row, "location")
                     .replace("WALTERMART-", "")
-                    .replace("WM", '')
-            )
+                    .replace("WM", "")
+                    .replace("PROD", "")
+            ).split())
 
             ET.SubElement(
                 header,
