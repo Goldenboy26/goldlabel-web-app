@@ -1855,6 +1855,12 @@ SM_STORES = {
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM VALENZUELA",
         "ItemWarehouse": "WHDMV"
+    },
+    "SSM VISTA MALL NAGA" : {
+        "CardCode": "C16-12278",
+        "CardName": "SUPER SHOPPING MARKET INC.",
+        "Warehouse": "MGM CAVITE",
+        "ItemWarehouse": "WHDMC"
     }
 }
 
