@@ -85,7 +85,7 @@ SHOPEE_PRICE = {
     "Delicious Special Pansit Malabon 400g + Delicious Spoon and Fork Collectibles": "88.000000",
     "Delicious Special Spaghetti 400g & Delicious Spaghetti Sauce Sweet Cheesy 500g + Delicious Macaroni 150g - Ridge Jumbo with Delicious Spoon and Fork Collectibles": "125.000000",
     "Delicious Special Spaghetti 400g & Delicious Spaghetti Sauce Sweet Cheesy 500g + Delicious Spoon and Fork Collectibles": "68.000000",
-    "Delicious Special Spaghetti 400g + Delicious Macaroni 150g - Ridge Jumbo with Delicious Spoon and Fork Collectibles": "48.000000",
+    "Delicious Special Spaghetti 400g + Delicious Macaroni 150g - Ridge Jumbo with Delicious Spoon and Fork Collectibles": "70.000000",
     "Delicious Special Spaghetti 400g + Delicious Spoon and Fork Collectibles": "38.000000",
     "Delicious Special Spaghetti 700g & Delicious Spaghetti Sauce Cheesy Meaty 800g + Delicious Spoon and Fork Collectibles": "110.000000",
     "Delicious Special Spaghetti 700g & Delicious Spaghetti Sauce Sweet Cheesy 800g + Delicious Macaroni 150g - Ridge Jumbo with Delicious Spoon and Fork Collectibles": "205.000000",
