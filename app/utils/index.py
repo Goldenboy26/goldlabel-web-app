@@ -12,7 +12,7 @@ def human_readable_size(size_bytes: int) -> str:
     units = ["B", "KB", "MB", "GB", "TB", "PB"]
     i = 0
     size = float(size_bytes)
-    
+
     while size >= 1024 and i < len(units) - 1:
         size /= 1024
         i += 1
@@ -44,6 +44,8 @@ async def response(files: List[UploadFile] = File(...), response_type: str = Que
         if response_type.lower().strip() == 'json':
             return JSONResponse(content={"meta": meta, "output" : results})
         else: return Response(content=output, media_type="application/xml")
+    return None
+
 
 async def process_response_status(results: list, platform: PlatformFunction,  file: UploadFile, response_type: str):
     status, message, xml_content = await platform(file)

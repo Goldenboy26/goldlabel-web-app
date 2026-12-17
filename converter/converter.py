@@ -1,23 +1,23 @@
 import csv
-from email import header
 import os
-import re
+import pprint
 import traceback
 import xml.etree.ElementTree as ET
+import zipfile
 from datetime import datetime
 from decimal import Decimal
 from io import BytesIO
 from io import StringIO
 from zipfile import ZipFile
-import zipfile
-import pprint
+
 import pandas as pd
+import rarfile
 from dotenv import load_dotenv
 
-from converter.customers_map import SUPER_8, EVER_PLUS_STORES, WALTERMART_STORES, SM_STORES, ULTRAMEGA_STORES, SUY_SING_STORES
+from converter.customers_map import SUPER_8, EVER_PLUS_STORES, SM_STORES, ULTRAMEGA_STORES, SUY_SING_STORES
 from converter.original_price import EVER_ITEMS, PUREGOLD_ITEMS, SUPER8_ITEMS, ULTRAMEGA_ITEMS, WALTERMART_ITEMS, \
     SHOPEE_PRICE, LAZADA_PRICE, TIKTOK_PRICE, SUY_SING_PRICE, SM_PRICE, ALFAMART_PRICE
-from converter.sku import EVER_SKU, SHOPEE_PRODUCTS, LAZADA_PRODUCTS, TIKTOK_PRODUCTS, SUY_SING_PRODUCTS
+from converter.sku import SHOPEE_PRODUCTS, LAZADA_PRODUCTS, TIKTOK_PRODUCTS
 
 load_dotenv()
 
@@ -31,25 +31,20 @@ STOP_WORDS = {
     "avenue", "ave.", "blvd", "extension", "ave", "city"
 }
 
-
 def to_float(val):
     if val is None:
         return 0.0
-    if isinstance(val, (int, float)):
-        return float(val)
-    return float(val.replace(",", "").strip())
+    return float(str(val).replace(",", "").strip())
 
-
-def setSubElement(parentElement, tagName, setValue):
-    ET.SubElement(parentElement, tagName).text = str(setValue or '')
-
+def set_sub_element(parent_element, tag_name, set_value):
+    ET.SubElement(parent_element, tag_name).text = str(set_value or '')
 
 async def get_excel_file(file_name, skip_rows=0):
     file_name.file.seek(0)
     return pd.read_excel(BytesIO(await file_name.read()), header=0, skiprows=skip_rows, dtype=str)
 
 
-def getName(row, name):
+def get_name(row, name):
     elem = row.find(name)
     if elem is not None and elem.text is not None:
         return elem.text.strip()
@@ -154,9 +149,10 @@ async def tiktok_excel_to_xml(selected_file):
 
         for row in parsedTiktok.findall('row'):
             key = (
-                getName(row, 'OrderID'),
-                getName(row, 'Recipient'),
-                getName(row, 'CreatedTime')
+                get_name(row, 'OrderID'),
+                get_name(row, 'Recipient'),
+                get_name(row, 'CreatedTime'),
+                get_name(row, 'BuyerUsername'),
             )
             if key not in po_groups:
                 po_groups[key] = []
@@ -164,56 +160,156 @@ async def tiktok_excel_to_xml(selected_file):
 
         xml_root = ET.Element('xml')
 
-        for (OrderId, Recipient, CreatedTime), rows in po_groups.items():
+        for (OrderId, Recipient, CreatedTime, BuyerName), rows in po_groups.items():
             document = ET.SubElement(xml_root, 'document')
 
             # Header
             header = ET.SubElement(document, 'header')
-            setSubElement(header, 'documentNumber', OrderId)
-            setSubElement(header, 'customerName', str('GOLD LABEL ONLINE MARKETING'))
-            setSubElement(header, 'cardcode', str('C21-00948'))
+            set_sub_element(header, 'documentNumber', OrderId)
+            set_sub_element(header, 'customerName', str('TK - ABCD 3'))
+            set_sub_element(header, 'cardcode', str('C26-02911'))
             dt = transformDateTime(CreatedTime)
-            setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'ecommerce_sold_to', str(BuyerName))
 
             # Footer
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            setSubElement(importantNotification, 'Remarks', 'TK' + ' - ' + OrderId)
+            set_sub_element(importantNotification, 'Remarks', 'TK' + ' - ' + OrderId)
 
             # Body
             body = ET.SubElement(document, 'body')
             OrderAmount = 0
             for row in rows:
                 article = ET.SubElement(body, 'article')
-                setSubElement(article, 'sku', TIKTOK_PRODUCTS.get(getName(row, 'ProductName'), "UNKNOWN"))
-                setSubElement(article, 'skuDescription', getName(row, 'ProductName'))
-                setSubElement(article, 'buyQuantity', str(getName(row, 'Quantity')))
-                setSubElement(article, 'buyCost', str(TIKTOK_PRICE.get(getName(row, 'ProductName'), 0)))
-                setSubElement(article, 'buyUM', 'PCS')
-                OrderAmount += TIKTOK_PRICE.get(getName(row, 'ProductName'), 0) * float(getName(row, 'Quantity'))
 
-            setSubElement(footer, 'poCost', OrderAmount)
+                sku_name = get_name(row, 'SellerSKU')
+                sku = TIKTOK_PRODUCTS.get(sku_name, "UNKNOWN")
+                qty = float(get_name(row, 'Quantity') or 0)
+
+                unit_price = float(get_name(row, 'SKUUnitOriginalPrice') or 0)
+
+                price_data = TIKTOK_PRICE.get(sku_name)
+                tier_label = None
+
+                if isinstance(price_data, dict):
+                    tier_label = price_data.get(f"{unit_price:.2f}")
+                elif price_data is not None:
+                    tier_label = "regular"
+
+                set_sub_element(article, 'sku', sku)
+                set_sub_element(article, 'skuDescription', sku_name)
+                set_sub_element(article, 'buyQuantity', str(qty))
+                set_sub_element(article, 'buyCost', str(unit_price))
+                set_sub_element(article, 'buyUM', 'PCS')
+                OrderAmount += qty * unit_price
+            set_sub_element(footer, 'poCost', OrderAmount)
 
         return success_response(selected_file, xml_root)
     except Exception as e:
         return failed_conversion_message(e)
 
+def build_price_tiers(rows, product_map, name_field = 'itemName', price_field = 'unitPrice'):
+    prices = {}
+
+    for row in rows:
+        name = get_name(row, name_field)
+        price = float(get_name(row, price_field) or 0)
+        prices.setdefault(name, set()).add(price)
+
+    tiers = {}
+    for sku, prices in prices.items():
+        tiers[sku] = {
+            "regular": max(prices),
+            "special": min(prices)
+        }
+    return tiers
+
+def classify_price(sku, price, tiers):
+    tier = tiers.get(sku)
+    if not tier or tier["regular"] == tier["special"]:
+        return "regular"
+
+    if price <= tier["special"]:
+        return "special"
+    elif price >= tier["regular"]:
+        return "regular"
+    else:
+        return "special" if abs(price - tier["special"]) <= abs(price - tier["regular"]) else "regular"
+
+import re
+
+def sanitize_xml_columns(df):
+    """Convert DataFrame column names into valid, unique XML element names."""
+
+    used = set()
+    new_columns = []
+
+    for column in df.columns:
+        name = str(column).strip()
+
+        # Replace invalid XML tag characters with underscores.
+        name = re.sub(r'[^A-Za-z0-9_.-]', '_', name)
+        name = re.sub(r'_+', '_', name)
+
+        if not name:
+            name = 'column'
+
+        # XML element names cannot begin with a number, dot, or hyphen.
+        if not re.match(r'^[A-Za-z_]', name):
+            name = f'col_{name}'
+
+        # Avoid reserved XML prefixes.
+        if name.lower().startswith('xml'):
+            name = f'col_{name}'
+
+        # Prevent duplicate column names after sanitization.
+        base_name = name
+        counter = 2
+
+        while name in used:
+            name = f'{base_name}_{counter}'
+            counter += 1
+
+        used.add(name)
+        new_columns.append(name)
+
+    df = df.copy()
+    df.columns = new_columns
+
+    return df
+
 async def lazada_to_xml(selected_file):
     try:
         file = await get_excel_file(selected_file)
-        xmlFile = file.to_xml(index=False)
+
+        if file is None or file.empty:
+            raise ValueError("The selected Excel file is empty.")
+
+        # Sanitize Excel headers before XML conversion.
+        file = sanitize_xml_columns(file)
+
+        # Convert DataFrame to XML.
+        xmlFile = file.to_xml(
+            index=False,
+            root_name='data',
+            row_name='row'
+        )
+
         parsedFile = ET.fromstring(xmlFile)
 
+        all_rows = parsedFile.findall('row')
+        price_tiers = build_price_tiers(all_rows, LAZADA_PRODUCTS)
         po_groups = {}
 
         for row in parsedFile.findall('row'):
             key = (
-                getName(row, 'orderNumber'),
+                get_name(row, 'orderNumber'),
                 'C23-01821',
                 'LZ - ABCD 1',
-                getName(row, 'createTime'),
-                getName(row, 'shippingName')
+                get_name(row, 'createTime'),
+                get_name(row, 'shippingName')
             )
 
             if key not in po_groups:
@@ -227,19 +323,19 @@ async def lazada_to_xml(selected_file):
 
             # Header
             header = ET.SubElement(document, 'header')
-            setSubElement(header, 'documentNumber', orderNumber)
-            setSubElement(header, 'cardcode', customerCode)
-            setSubElement(header, 'CompanyName', customerName)
+            set_sub_element(header, 'documentNumber', orderNumber)
+            set_sub_element(header, 'cardcode', customerCode)
+            set_sub_element(header, 'CompanyName', customerName)
             dt = transformDateTime2(createTime)
-            setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'ecommerce_sold_to', username)
+            set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'ecommerce_sold_to', username)
 
             document_total = 0.00
 
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            setSubElement(importantNotification, 'Remarks', "LZ - " + str(orderNumber))
+            set_sub_element(importantNotification, 'Remarks', "LZ - " + str(orderNumber))
 
             # Body
             body = ET.SubElement(document, 'body')
@@ -248,14 +344,24 @@ async def lazada_to_xml(selected_file):
             article_nodes = {}
 
             for row in rows:
-                name = getName(row, 'itemName')
+                name = get_name(row, 'itemName')
                 sku = LAZADA_PRODUCTS.get(name, "UNKNOWN")
+                unit_price = get_name(row, 'unitPrice' or 0)
 
-                unit_price = LAZADA_PRICE.get(name, 0)
+                tier_label = classify_price(sku, unit_price, price_tiers)
+                price_data = LAZADA_PRICE.get(name)
+                tier_label = None
+
+                if isinstance(price_data, dict):
+                    tier_label = price_data.get(unit_price)
+
+
+                # unit_price = LAZADA_PRICE.get(name, 0)
                 key = (sku, name)
 
                 if key not in po_child_group:
                     po_child_group[key] = {"qty": 0, "total_price": 0.00, 'price': 0.00}
+
 
                 po_child_group[key]["qty"] += 1
 
@@ -273,16 +379,18 @@ async def lazada_to_xml(selected_file):
                 article = ET.SubElement(body, 'article')
                 article_nodes[key] = article
 
-                setSubElement(article, 'sku', sku)
-                setSubElement(article, 'skuDescription', name)
-                setSubElement(article, 'buyQuantity', '1')
-                setSubElement(article, 'buyCost', str(po_child_group[key]["price"]))
-                setSubElement(article, 'Uom', 'PCS')
+                set_sub_element(article, 'sku', sku)
+                set_sub_element(article, 'skuDescription', name)
+                set_sub_element(article, 'buyQuantity', '1')
+                set_sub_element(article, 'buyCost', str(po_child_group[key]["price"]))
+                set_sub_element(article, 'priceList', '16' if tier_label == 'regular' else '110')
+                set_sub_element(article, 'Uom', 'PCS')
 
-            setSubElement(footer, 'poCost', str(round(document_total, 2)))
+            set_sub_element(footer, 'poCost', str(round(document_total, 2)))
 
         return success_response(selected_file, xml_root)
     except Exception as e:
+        traceback.print_exc()
         return failed_conversion_message(e)
 
 async def shopee_to_xml(selected_file):
@@ -295,13 +403,18 @@ async def shopee_to_xml(selected_file):
         )
         xmlFile = file.to_xml(index=False)
         parsedFile = ET.fromstring(xmlFile)
+
+        all_rows = parsedFile.findall('row')
+
+        price_tiers = build_price_tiers(all_rows, SHOPEE_PRODUCTS, "ProductName", "OriginalPrice")
+
         for row in parsedFile.findall('row'):
             key = (
-                getName(row, 'OrderID'),
+                get_name(row, 'OrderID'),
                 'C23-01822',
                 'SH - ABCD 2',
-                getName(row, 'OrderCreationDate'),
-                getName(row, 'UsernameBuyer'),
+                get_name(row, 'OrderCreationDate'),
+                get_name(row, 'UsernameBuyer'),
             )
 
             if key not in po_groups:
@@ -337,21 +450,21 @@ async def shopee_to_xml(selected_file):
 
             # Header
             header = ET.SubElement(document, 'header')
-            setSubElement(header, 'documentNumber', document_no)
-            setSubElement(header, 'cardcode', customer_code)
-            setSubElement(header, 'CompanyName', customer_name)
-            setSubElement(header, 'ecommerce_sold_to', username)
+            set_sub_element(header, 'documentNumber', document_no)
+            set_sub_element(header, 'cardcode', customer_code)
+            set_sub_element(header, 'CompanyName', customer_name)
+            set_sub_element(header, 'ecommerce_sold_to', username)
 
             dt = transformDateTime3(date_created)
 
-            setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
 
             # Footer
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
 
-            setSubElement(
+            set_sub_element(
                 importantNotification,
                 'Remarks',
                 'Shopee - ' + str(document_no)
@@ -362,246 +475,255 @@ async def shopee_to_xml(selected_file):
             total_pocost = 0
 
             for row in rows:
-                price = float(
-                    SHOPEE_PRICE.get(
-                        getName(row, 'ProductName'),
-                        0
-                    )
-                )
+                name = get_name(row, 'ProductName')
+                sku = SHOPEE_PRODUCTS.get(name, "UNKNOWN")
+                unit_price = float(get_name(row, 'OriginalPrice') or 0)
+                price_data = SHOPEE_PRICE.get(sku)
 
-                qty = float(getName(row, 'Quantity'))
+                tier_label = None
+                if isinstance(price_data, dict):
+                    tier_label = price_data.get(unit_price)
 
+                # price = float(
+                #     LAZADA_PRICE.get(
+                #         getName(row, 'ProductName'),
+                #         0
+                #     )
+                # )
+
+                qty = float(get_name(row, 'Quantity') or 0)
                 article = ET.SubElement(body, 'article')
 
-                setSubElement(
+                set_sub_element(
                     article,
                     'sku',
                     SHOPEE_PRODUCTS.get(
-                        getName(row, 'ProductName'),
+                        get_name(row, 'ProductName'),
                         'UNKNOWN PRODUCT'
                     )
                 )
 
-                setSubElement(article, 'skuDescription', getName(row, 'ProductName'))
-                setSubElement(article, 'buyQuantity', str(qty))
-                setSubElement(article, 'buyCost', str(price))
-                setSubElement(article, 'Uom', 'PCS')
+                set_sub_element(article, 'skuDescription', get_name(row, 'ProductName'))
+                set_sub_element(article, 'buyQuantity', str(qty))
+                set_sub_element(article, 'buyCost', str(unit_price))
+                set_sub_element(article, 'Uom', 'PCS')
+                set_sub_element(article, 'priceList', '16' if tier_label == 'regular' else '110')
 
-                setSubElement(
+                set_sub_element(
                     article,
                     'LessVoucher',
-                    str(getName(row, 'ShopeeVoucherPHP'))
+                    str(get_name(row, 'ShopeeVoucherPHP'))
                 )
 
-                total_pocost += qty * price
+                total_pocost += qty * unit_price
 
-            setSubElement(footer, 'poCost', str(round(total_pocost, 2)))
+            set_sub_element(footer, 'poCost', str(round(total_pocost, 2)))
         return success_response(selected_file, xml_root)
     except Exception as e:
         traceback.print_exc()
         return failed_conversion_message(e)
 
-async def lazada_sales_to_xml(selected_file):
-    try:
-        file = await get_excel_file(selected_file)
-        xmlFile = file.to_xml(index=False)
-        parsedFile = ET.fromstring(xmlFile)
-
-        po_groups = {}
-
-        for row in parsedFile.findall('row'):
-            key = (
-                getName(row, 'orderNumber'),
-                'C23-01821',
-                'LZ - ABCD 1',
-                getName(row, 'createTime'),
-                getName(row, 'shippingName')
-            )
-
-            if key not in po_groups:
-                po_groups[key] = []
-            po_groups[key].append(row)
-
-        xml_root = ET.Element('xml')
-
-        for (orderNumber, customerCode, customerName, createTime, username), rows in po_groups.items():
-            document = ET.SubElement(xml_root, 'document')
-
-            # Header
-            header = ET.SubElement(document, 'header')
-            setSubElement(header, 'documentNumber', orderNumber)
-            setSubElement(header, 'cardcode', customerCode)
-            setSubElement(header, 'CompanyName', customerName)
-            dt = transformDateTime2(createTime)
-            setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'ecommerce_sold_to', username)
-
-            document_total = 0.00
-
-            footer = ET.SubElement(document, 'footer')
-            importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            setSubElement(importantNotification, 'Remarks', "LZ - " + str(orderNumber))
-
-            # Body
-            body = ET.SubElement(document, 'body')
-
-            po_child_group = {}
-            article_nodes = {}
-
-            for row in rows:
-                name = getName(row, 'itemName')
-                sku = LAZADA_PRODUCTS.get(name, "UNKNOWN")
-
-                unit_price = LAZADA_PRICE_SALES.get(name, 0)
-                key = (sku, name)
-
-                if key not in po_child_group:
-                    po_child_group[key] = {"qty": 0, "total_price": 0.00, 'price': 0.00}
-
-                po_child_group[key]["qty"] += 1
-
-                price_float = float(unit_price or 0)
-                po_child_group[key]["price"] = price_float
-
-                document_total += price_float
-
-                if key in article_nodes:
-                    article = article_nodes[key]
-                    article.find("buyQuantity").text = str(po_child_group[key]["qty"])
-                    article.find("buyCost").text = str(po_child_group[key]["price"])
-                    continue
-
-                article = ET.SubElement(body, 'article')
-                article_nodes[key] = article
-
-                setSubElement(article, 'sku', sku)
-                setSubElement(article, 'skuDescription', name)
-                setSubElement(article, 'buyQuantity', '1')
-                setSubElement(article, 'buyCost', str(po_child_group[key]["price"]))
-                setSubElement(article, 'Uom', 'PCS')
-
-            setSubElement(footer, 'poCost', str(round(document_total, 2)))
-
-        return success_response(selected_file, xml_root)
-    except Exception as e:
-        return failed_conversion_message(e)
-
-async def shopee_sales_to_xml(selected_file):
-    try:
-        po_groups = {}
-        file = await get_excel_file(selected_file)
-        file.columns = (
-            file.columns
-            .str.replace(r"[^a-zA-Z0-9_]", "", regex=True)
-        )
-        xmlFile = file.to_xml(index=False)
-        parsedFile = ET.fromstring(xmlFile)
-        for row in parsedFile.findall('row'):
-            key = (
-                getName(row, 'OrderID'),
-                'C23-01822',
-                'SH - ABCD 2',
-                getName(row, 'OrderCreationDate'),
-                getName(row, 'UsernameBuyer'),
-            )
-
-            if key not in po_groups:
-                po_groups[key] = []
-            po_groups[key].append(row)
-
-        documents_by_number = {}
-
-        for (document_no, customer_code, customer_name, date_created, username), rows in po_groups.items():
-            if document_no not in documents_by_number:
-                documents_by_number[document_no] = {
-                    'customer_code': customer_code,
-                    'customer_name': customer_name,
-                    'date_created': date_created,
-                    'username': username,
-                    'rows': []
-                }
-
-            documents_by_number[document_no]['rows'].extend(rows)
-
-        xml_root = ET.Element('xml')
-
-        for document_no, doc_data in documents_by_number.items():
-
-            # Header
-            rows = doc_data['rows']
-            customer_code = doc_data['customer_code']
-            customer_name = doc_data['customer_name']
-            date_created = doc_data['date_created']
-            username = doc_data['username']
-
-            document = ET.SubElement(xml_root, 'document')
-
-            # Header
-            header = ET.SubElement(document, 'header')
-            setSubElement(header, 'documentNumber', document_no)
-            setSubElement(header, 'cardcode', customer_code)
-            setSubElement(header, 'CompanyName', customer_name)
-            setSubElement(header, 'ecommerce_sold_to', username)
-
-            dt = transformDateTime3(date_created)
-
-            setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
-
-            # Footer
-            footer = ET.SubElement(document, 'footer')
-            importantNotification = ET.SubElement(footer, 'ImportantNotification')
-
-            setSubElement(
-                importantNotification,
-                'Remarks',
-                'Shopee - ' + str(document_no)
-            )
-
-            body = ET.SubElement(document, 'body')
-
-            total_pocost = 0
-
-            for row in rows:
-                price = float(
-                    SHOPEE_PRICE_SALES.get(
-                        getName(row, 'ProductName'),
-                        0
-                    )
-                )
-
-                qty = float(getName(row, 'Quantity'))
-
-                article = ET.SubElement(body, 'article')
-
-                setSubElement(
-                    article,
-                    'sku',
-                    SHOPEE_PRODUCTS.get(
-                        getName(row, 'ProductName'),
-                        'UNKNOWN PRODUCT'
-                    )
-                )
-
-                setSubElement(article, 'skuDescription', getName(row, 'ProductName'))
-                setSubElement(article, 'buyQuantity', str(qty))
-                setSubElement(article, 'buyCost', str(price))
-                setSubElement(article, 'Uom', 'PCS')
-
-                setSubElement(
-                    article,
-                    'LessVoucher',
-                    str(getName(row, 'ShopeeVoucherPHP'))
-                )
-
-                total_pocost += qty * price
-
-            setSubElement(footer, 'poCost', str(round(total_pocost, 2)))
-        return success_response(selected_file, xml_root)
-    except Exception as e:
-        traceback.print_exc()
-        return failed_conversion_message(e)
+# async def lazada_sales_to_xml(selected_file):
+#     try:
+#         file = await get_excel_file(selected_file)
+#         xmlFile = file.to_xml(index=False)
+#         parsedFile = ET.fromstring(xmlFile)
+#
+#         po_groups = {}
+#
+#         for row in parsedFile.findall('row'):
+#             key = (
+#                 getName(row, 'orderNumber'),
+#                 'C23-01821',
+#                 'LZ - ABCD 1',
+#                 getName(row, 'createTime'),
+#                 getName(row, 'shippingName')
+#             )
+#
+#             if key not in po_groups:
+#                 po_groups[key] = []
+#             po_groups[key].append(row)
+#
+#         xml_root = ET.Element('xml')
+#
+#         for (orderNumber, customerCode, customerName, createTime, username), rows in po_groups.items():
+#             document = ET.SubElement(xml_root, 'document')
+#
+#             # Header
+#             header = ET.SubElement(document, 'header')
+#             setSubElement(header, 'documentNumber', orderNumber)
+#             setSubElement(header, 'cardcode', customerCode)
+#             setSubElement(header, 'CompanyName', customerName)
+#             dt = transformDateTime2(createTime)
+#             setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
+#             setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+#             setSubElement(header, 'ecommerce_sold_to', username)
+#
+#             document_total = 0.00
+#
+#             footer = ET.SubElement(document, 'footer')
+#             importantNotification = ET.SubElement(footer, 'ImportantNotification')
+#             setSubElement(importantNotification, 'Remarks', "LZ - " + str(orderNumber))
+#
+#             # Body
+#             body = ET.SubElement(document, 'body')
+#
+#             po_child_group = {}
+#             article_nodes = {}
+#
+#             for row in rows:
+#                 name = getName(row, 'itemName')
+#                 sku = LAZADA_PRODUCTS.get(name, "UNKNOWN")
+#
+#                 unit_price = LAZADA_PRICE_SALES.get(name, 0)
+#                 key = (sku, name)
+#
+#                 if key not in po_child_group:
+#                     po_child_group[key] = {"qty": 0, "total_price": 0.00, 'price': 0.00}
+#
+#                 po_child_group[key]["qty"] += 1
+#
+#                 price_float = float(unit_price or 0)
+#                 po_child_group[key]["price"] = price_float
+#
+#                 document_total += price_float
+#
+#                 if key in article_nodes:
+#                     article = article_nodes[key]
+#                     article.find("buyQuantity").text = str(po_child_group[key]["qty"])
+#                     article.find("buyCost").text = str(po_child_group[key]["price"])
+#                     continue
+#
+#                 article = ET.SubElement(body, 'article')
+#                 article_nodes[key] = article
+#
+#                 setSubElement(article, 'sku', sku)
+#                 setSubElement(article, 'skuDescription', name)
+#                 setSubElement(article, 'buyQuantity', '1')
+#                 setSubElement(article, 'buyCost', str(po_child_group[key]["price"]))
+#                 setSubElement(article, 'Uom', 'PCS')
+#
+#             setSubElement(footer, 'poCost', str(round(document_total, 2)))
+#
+#         return success_response(selected_file, xml_root)
+#     except Exception as e:
+#         return failed_conversion_message(e)
+#
+# async def shopee_sales_to_xml(selected_file):
+#     try:
+#         po_groups = {}
+#         file = await get_excel_file(selected_file)
+#         file.columns = (
+#             file.columns
+#             .str.replace(r"[^a-zA-Z0-9_]", "", regex=True)
+#         )
+#         xmlFile = file.to_xml(index=False)
+#         parsedFile = ET.fromstring(xmlFile)
+#         for row in parsedFile.findall('row'):
+#             key = (
+#                 getName(row, 'OrderID'),
+#                 'C23-01822',
+#                 'SH - ABCD 2',
+#                 getName(row, 'OrderCreationDate'),
+#                 getName(row, 'UsernameBuyer'),
+#             )
+#
+#             if key not in po_groups:
+#                 po_groups[key] = []
+#             po_groups[key].append(row)
+#
+#         documents_by_number = {}
+#
+#         for (document_no, customer_code, customer_name, date_created, username), rows in po_groups.items():
+#             if document_no not in documents_by_number:
+#                 documents_by_number[document_no] = {
+#                     'customer_code': customer_code,
+#                     'customer_name': customer_name,
+#                     'date_created': date_created,
+#                     'username': username,
+#                     'rows': []
+#                 }
+#
+#             documents_by_number[document_no]['rows'].extend(rows)
+#
+#         xml_root = ET.Element('xml')
+#
+#         for document_no, doc_data in documents_by_number.items():
+#
+#             # Header
+#             rows = doc_data['rows']
+#             customer_code = doc_data['customer_code']
+#             customer_name = doc_data['customer_name']
+#             date_created = doc_data['date_created']
+#             username = doc_data['username']
+#
+#             document = ET.SubElement(xml_root, 'document')
+#
+#             # Header
+#             header = ET.SubElement(document, 'header')
+#             setSubElement(header, 'documentNumber', document_no)
+#             setSubElement(header, 'cardcode', customer_code)
+#             setSubElement(header, 'CompanyName', customer_name)
+#             setSubElement(header, 'ecommerce_sold_to', username)
+#
+#             dt = transformDateTime3(date_created)
+#
+#             setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
+#             setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+#
+#             # Footer
+#             footer = ET.SubElement(document, 'footer')
+#             importantNotification = ET.SubElement(footer, 'ImportantNotification')
+#
+#             setSubElement(
+#                 importantNotification,
+#                 'Remarks',
+#                 'Shopee - ' + str(document_no)
+#             )
+#
+#             body = ET.SubElement(document, 'body')
+#
+#             total_pocost = 0
+#
+#             for row in rows:
+#                 price = float(
+#                     SHOPEE_PRICE_SALES.get(
+#                         getName(row, 'ProductName'),
+#                         0
+#                     )
+#                 )
+#
+#                 qty = float(getName(row, 'Quantity'))
+#
+#                 article = ET.SubElement(body, 'article')
+#
+#                 setSubElement(
+#                     article,
+#                     'sku',
+#                     SHOPEE_PRODUCTS.get(
+#                         getName(row, 'ProductName'),
+#                         'UNKNOWN PRODUCT'
+#                     )
+#                 )
+#
+#                 setSubElement(article, 'skuDescription', getName(row, 'ProductName'))
+#                 setSubElement(article, 'buyQuantity', str(qty))
+#                 setSubElement(article, 'buyCost', str(price))
+#                 setSubElement(article, 'Uom', 'PCS')
+#
+#                 setSubElement(
+#                     article,
+#                     'LessVoucher',
+#                     str(getName(row, 'ShopeeVoucherPHP'))
+#                 )
+#
+#                 total_pocost += qty * price
+#
+#             setSubElement(footer, 'poCost', str(round(total_pocost, 2)))
+#         return success_response(selected_file, xml_root)
+#     except Exception as e:
+#         traceback.print_exc()
+#         return failed_conversion_message(e)
 
 
 def elem_to_dict(elem):
@@ -613,7 +735,6 @@ def elem_to_dict(elem):
         else:
             data[tag] = child.text.strip() if child.text else ""
     return data
-
 
 def dict_to_xml(parent, data):
     if isinstance(data, dict):
@@ -738,16 +859,16 @@ async def ever_xml(selected_file):
 
         for row in parsedFile.findall('row'):
             idx = ''
-            if getName(row, 'index') == '0':
-                date = getName(row, 'Site')
+            if get_name(row, 'index') == '0':
+                date = get_name(row, 'Site')
                 continue
 
             else:
-                idx = getName(row, 'PurchDoc')
+                idx = get_name(row, 'PurchDoc')
                 if not idx or str(idx).strip() == "":
                     continue
 
-                Location = getName(row, 'Location')
+                Location = get_name(row, 'Location')
                 CompanyName = ""
                 cardcode = ""
 
@@ -766,9 +887,9 @@ async def ever_xml(selected_file):
                     date,
                     cardcode,
                     CompanyName,
-                    getName(row, 'PurchDoc'),
-                    getName(row, 'Location'),
-                    getName(row, 'ToBeInv')
+                    get_name(row, 'PurchDoc'),
+                    get_name(row, 'Location'),
+                    get_name(row, 'ToBeInv')
                 )
 
                 if key not in po_groups:
@@ -794,7 +915,6 @@ async def ever_xml(selected_file):
                     'poCost': 0.0,
                     'rows': []
                 }
-
             documents_by_number[doc_key]['rows'].extend(rows)
 
         xml_root = ET.Element('xml')
@@ -812,61 +932,64 @@ async def ever_xml(selected_file):
 
             calculated_po_cost = 0.0
             for row in rows:
-                netprice = getName(row, 'Netprice')
+                netprice = get_name(row, 'Netprice')
                 if netprice:
                     calculated_po_cost += float(netprice)
 
             document = ET.SubElement(xml_root, 'document')
 
             header = ET.SubElement(document, 'header')
-            setSubElement(header, 'documentNumber',
-                          Site)
-            setSubElement(header, 'cardcode', cardcode)
-            setSubElement(header, 'CompanyName', CompanyName)
+            set_sub_element(header, 'documentNumber',
+                            Site)
+            set_sub_element(header, 'cardcode', cardcode)
+            set_sub_element(header, 'CompanyName', CompanyName)
             dt = transformDateTime4(DocDate)
-            setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-            setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
+            set_sub_element(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
 
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            setSubElement(importantNotification, 'Remarks', 'Ever - ' + str(Site))
+            set_sub_element(importantNotification, 'Remarks', 'Ever - ' + str(Site))
 
             new_po_cost = 0
             discount = 0
             body = ET.SubElement(document, 'body')
             for row in rows:
                 article = ET.SubElement(body, 'article')
-                sku = getName(row, 'Article')
+                sku = get_name(row, 'Article')
+                item_warehouse = ""
 
                 for key, value in EVER_ITEMS.items():
                     if sku in key:
-                        orig_cost = (to_float(value.get('unit_price', '0')) * to_float(getName(row, 'Quantity')))
+                        orig_cost = (to_float(value.get('unit_price', '0')) * to_float(get_name(row, 'Quantity')))
                         discount = orig_cost * to_float(value.get('regular_discount', '0'))
                         new_po_cost += orig_cost
-                        setSubElement(article, 'sku', value.get('platform_item_code', ''))
-                        setSubElement(article, 'skuDescription', value.get('platform_item_name', ''))
-                        setSubElement(article, 'buyQuantity', getName(row, 'Quantity'))
-                        setSubElement(article, 'buyCost', value.get('unit_price', '0'))
-                        setSubElement(article, 'discountRemarks', value.get('regular_discount_remarks', ''))
+                        set_sub_element(article, 'sku', value.get('platform_item_code', ''))
+                        set_sub_element(article, 'skuDescription', value.get('platform_item_name', ''))
+                        set_sub_element(article, 'buyQuantity', get_name(row, 'Quantity'))
+                        set_sub_element(article, 'buyCost', value.get('unit_price', '0'))
+                        set_sub_element(article, 'discountRemarks', value.get('regular_discount_remarks', ''))
+                        item_warehouse = "TPF-GLM" if str(value.get('platform_item_name', '')).upper().startswith(
+                            "MILKITA") else ""
                         break
 
-                setSubElement(article, 'Uom', 'PCS')
-                setSubElement(article, 'discount', discount)
+                set_sub_element(article, 'Uom', 'PCS')
+                set_sub_element(article, 'discount', discount)
+                set_sub_element(article, 'Warehouse', item_warehouse)
 
-            setSubElement(footer, 'poCost', str(new_po_cost))
+            set_sub_element(footer, 'poCost', str(new_po_cost))
 
         return success_response(selected_file, xml_root)
     except Exception as e:
         return failed_conversion_message(e)
 
-
-def setSubElement(parent, tag, text):
+def set_sub_element(parent, tag, text):
     """Helper to create sub-elements cleanly"""
     elem = ET.SubElement(parent, tag)
     elem.text = str(text) if text is not None else ""
 
 
-def setSubElement(parent, tag, text):
+def set_sub_element(parent, tag, text):
     """Helper to create sub-elements cleanly"""
     elem = ET.SubElement(parent, tag)
     elem.text = str(text) if text is not None else ""
@@ -928,7 +1051,7 @@ async def puregold_v1_xml(selected_file):
                 footer = ET.SubElement(document, 'footer')
                 importantNotification = ET.SubElement(footer, 'ImportantNotification')
 
-                setSubElement(
+                set_sub_element(
                     importantNotification,
                     'Remarks',
                     'Puregold V1 - ' + po_number + ', ' + notes.get('dlvLocation', '') + ', ' + notes.get('dlvAddress',
@@ -960,13 +1083,13 @@ async def puregold_v1_xml(selected_file):
                         if sku_description['description'] in key:
                             total += Decimal(value.get('unit_price', '').replace(',', '')) * Decimal(
                                 qty.replace(',', ''))
-                            setSubElement(article, 'lineNumber', line_no)
-                            setSubElement(article, 'sku', value.get('platform_item_code', ''))
-                            setSubElement(article, 'description', value.get('platform_item_name', ''))
-                            setSubElement(article, 'qty', qty)
-                            setSubElement(article, 'buyCost', value.get('unit_price', ''))
-                            setSubElement(article, 'discount', value.get('regular_discount_remarks', ''))
-                            setSubElement(article, 'buyUM', sku_description.get('buyUM', ''))
+                            set_sub_element(article, 'lineNumber', line_no)
+                            set_sub_element(article, 'sku', value.get('platform_item_code', ''))
+                            set_sub_element(article, 'description', value.get('platform_item_name', ''))
+                            set_sub_element(article, 'qty', qty)
+                            set_sub_element(article, 'buyCost', value.get('unit_price', ''))
+                            set_sub_element(article, 'discount', value.get('regular_discount_remarks', ''))
+                            set_sub_element(article, 'buyUM', sku_description.get('buyUM', ''))
                             break
 
                 ET.SubElement(footer, 'poCost').text = str(total)
@@ -1024,15 +1147,31 @@ async def puregold_v4_xml(selected_file):
                 curr_gln = root.findtext("orderPartyInformation/contentOwner/gln")
                 curr_gln = curr_gln if curr_gln is not None else ''
 
-                if curr_gln in ['4806517270105', 'CROSSDOCK NORTH - AYG']:
-                    sku_name = 'AYAGOLD RETAILERS INC.'
-                    sku_code = 'C24-02245'
-                elif curr_gln in ['4806517270112']:
-                    sku_name = 'PPCI SUBIC INC.'
-                    sku_code = 'C24-02244'
+                #For World brand
+                wbl_gln = root.findtext("orderPartyInformation/seller/gln")
+                wbl_gln = wbl_gln if wbl_gln is not None else ''
+
+                # I've added logic for wbl where it maps the customer
+                if wbl_gln in '4807999015383':
+                    if curr_gln in '4806517278804':
+                        sku_code = 'W26-00024'
+                        sku_name = 'PUREGOLD PRICE CLUB, INC.'
+                    elif curr_gln in '4806517270112':
+                        sku_code = 'W26-00025'
+                        sku_name = 'PPCI SUBIC INC.'
+                    else:
+                        sku_code = 'W26-00026'
+                        sku_name = 'AYAGOLD RETAILERS INC.'
                 else:
-                    sku_name = 'PUREGOLD PRICE CLUB INC.'
-                    sku_code = 'C20-00468'
+                    if curr_gln in ['4806517270105', 'CROSSDOCK NORTH - AYG']:
+                        sku_name = 'AYAGOLD RETAILERS INC.'
+                        sku_code = 'C24-02245'
+                    elif curr_gln in ['4806517270112']:
+                        sku_name = 'PPCI SUBIC INC.'
+                        sku_code = 'C24-02244'
+                    else:
+                        sku_name = 'PUREGOLD PRICE CLUB INC.'
+                        sku_code = 'C20-00468'
 
                 ET.SubElement(header, 'cardcode').text = sku_code
                 ET.SubElement(header, 'cardname').text = sku_name
@@ -1048,7 +1187,7 @@ async def puregold_v4_xml(selected_file):
                     'PUREGOLD V4 - ' + desc.get('dlvLocation', '') +
                     ' \n' + 'CANCEL DATE: ' + cancelled_date
                 )
-                setSubElement(importantNotification, 'Remarks', remarks_str)
+                set_sub_element(importantNotification, 'Remarks', remarks_str)
 
                 body = ET.SubElement(document, 'body')
 
@@ -1077,13 +1216,13 @@ async def puregold_v4_xml(selected_file):
 
                     article = ET.SubElement(body, 'article')
                     line_number = item.attrib.get('number', '')
-                    setSubElement(article, 'lineNumber', line_number)
-                    setSubElement(article, 'sku', product_data.get('platform_item_code', ''))
-                    setSubElement(article, 'description', product_data.get('platform_item_name', ''))
-                    setSubElement(article, 'qty', f"{qty.rstrip('0').rstrip('.')}")
-                    setSubElement(article, 'discount', product_data.get('regular_discount_remarks', ''))
-                    setSubElement(article, 'buyUM', uom)
-                    setSubElement(article, 'buyCost', product_data.get('unit_price', '').replace(',', ''))
+                    set_sub_element(article, 'lineNumber', line_number)
+                    set_sub_element(article, 'sku', product_data.get('platform_item_code', ''))
+                    set_sub_element(article, 'description', product_data.get('platform_item_name', ''))
+                    set_sub_element(article, 'qty', f"{qty.rstrip('0').rstrip('.')}")
+                    set_sub_element(article, 'discount', product_data.get('regular_discount_remarks', ''))
+                    set_sub_element(article, 'buyUM', uom)
+                    set_sub_element(article, 'buyCost', product_data.get('unit_price', '').replace(',', ''))
 
                 ET.SubElement(footer, 'poCost').text = str(total_po_cost)
 
@@ -1226,6 +1365,7 @@ async def super8_xml(selected_file):
         xml_root = ET.Element("xml")
 
         # ========= PROCESS EACH CSV =========
+
         for csv_file in csv_files:
             header_csv = {}
 
@@ -1295,6 +1435,7 @@ async def super8_xml(selected_file):
                 header_csv.get('Destination Name')) + ' \n' +
                     f'CANCEL DATE: ' + str(cancelled_date)
             )
+            idx = 0
 
             # BODY
             csv_file.seek(0)
@@ -1310,8 +1451,20 @@ async def super8_xml(selected_file):
 
             body = ET.SubElement(document, "body")
             poCost = Decimal("0")
+            for _, row in df.iterrows():
+                idx = int(idx) + 1
+                sku_description = str(row.get("Item Desciption", "")).strip()
+                matched = next(
+                    (value for key, value in SUPER8_ITEMS.items() if key in sku_description),
+                    None,
+                )
 
-            for idx, row in df.iterrows():
+                if matched is None:
+                    print(f"No SUPER8_ITEMS match for: {sku_description!r}")
+                    idx -= 1
+                    continue
+
+
                 article = ET.SubElement(body, "article")
 
                 qty = row.get("Quantity", 0)
@@ -1321,13 +1474,11 @@ async def super8_xml(selected_file):
                     price = Decimal(price_raw)
                 except:
                     price = Decimal("0")
-                sku_description = str(row.get("Item Desciption", "")).strip()
                 unit = str(row.get("Unit", "")).lower()
                 sel_um = "PCS" if unit == "cs" else unit.upper()
 
                 for key, value in SUPER8_ITEMS.items():
                     if key in sku_description:
-                        idx = int(idx) + 1
                         set_text(article, "lineNumber", idx)
                         set_text(article, "SKU", value.get('platform_item_code', ''))
                         set_text(article, "skuDescription", value.get('platform_item_name', ''))
@@ -1363,11 +1514,11 @@ async def alfamart_xml(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'PONumber'),
-                getName(row, 'CompanyName'),
-                getName(row, 'DateEntry'),
-                getName(row, 'DateReceipt'),
-                getName(row, 'ImportantRemarks'),
+                get_name(row, 'PONumber'),
+                get_name(row, 'CompanyName'),
+                get_name(row, 'DateEntry'),
+                get_name(row, 'DateReceipt'),
+                get_name(row, 'ImportantRemarks'),
             )
 
             if key not in po_groups:
@@ -1386,7 +1537,7 @@ async def alfamart_xml(selected_file):
             ET.SubElement(header, 'company').text = company
             ET.SubElement(header, 'dateEntry').text = dateEntry
             ET.SubElement(header, 'dateReceipt').text = dateReceipt
-            total_amount = sum(float(getName(r, 'TotalAmount')) for r in rows)
+            total_amount = sum(float(get_name(r, 'TotalAmount')) for r in rows)
             ET.SubElement(header, 'poCost').text = f"{total_amount:.2f}"
 
             # Footer
@@ -1399,11 +1550,11 @@ async def alfamart_xml(selected_file):
 
             for row in rows:
                 article = ET.SubElement(body, 'article')
-                ET.SubElement(article, 'SKU').text = getName(row, 'SKUMatCode')
-                ET.SubElement(article, 'skuDescription').text = getName(row, 'Description')
-                ET.SubElement(article, 'buyQuantity').text = getName(row, 'BuyQty')
-                ET.SubElement(article, 'buyCost').text = getName(row, 'BuyCost')
-                ET.SubElement(article, 'selUm').text = getName(row, 'BuyUM')
+                ET.SubElement(article, 'SKU').text = get_name(row, 'SKUMatCode')
+                ET.SubElement(article, 'skuDescription').text = get_name(row, 'Description')
+                ET.SubElement(article, 'buyQuantity').text = get_name(row, 'BuyQty')
+                ET.SubElement(article, 'buyCost').text = get_name(row, 'BuyCost')
+                ET.SubElement(article, 'selUm').text = get_name(row, 'BuyUM')
 
         xml_bytes = BytesIO()
         output_file = f"{selected_file.filename}_converted.xml"
@@ -1425,14 +1576,14 @@ async def alfamart_v2_xml(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'PONumber'),
-                getName(row, 'CompanyName'),
-                getName(row, 'DateEntry'),
-                getName(row, 'DateReceipt'),
-                getName(row, 'ImportantRemarks'),
-                getName(row, 'SiteCode'),
-                getName(row, 'SiteName'),
-                getName(row, 'DateCancel')
+                get_name(row, 'PONumber'),
+                get_name(row, 'CompanyName'),
+                get_name(row, 'DateEntry'),
+                get_name(row, 'DateReceipt'),
+                get_name(row, 'ImportantRemarks'),
+                get_name(row, 'SiteCode'),
+                get_name(row, 'SiteName'),
+                get_name(row, 'DateCancel')
             )
 
             if key not in po_groups:
@@ -1468,7 +1619,7 @@ async def alfamart_v2_xml(selected_file):
             for row in rows:
                 article = ET.SubElement(body, 'article')
 
-                sku_at_adre = getName(row, 'SKUMatCode')
+                sku_at_adre = get_name(row, 'SKUMatCode')
 
                 sku = next(
                     (
@@ -1481,16 +1632,16 @@ async def alfamart_v2_xml(selected_file):
                 sku = sku or {}
                 total_amount += (
                         float(sku.get('unit_price', 0))
-                        * float(getName(row, 'BuyQty'))
+                        * float(get_name(row, 'BuyQty'))
                 )
 
                 ET.SubElement(article, 'SKU').text = sku.get('platform_item_code')
                 ET.SubElement(article, 'skuDescription').text = sku.get('platform_item_name')
-                ET.SubElement(article, 'buyQuantity').text = getName(row, 'BuyQty')
+                ET.SubElement(article, 'buyQuantity').text = get_name(row, 'BuyQty')
                 ET.SubElement(article, 'buyCost').text = sku.get('unit_price')
-                ET.SubElement(article, 'selUm').text = getName(row, 'BuyUM')
+                ET.SubElement(article, 'selUm').text = get_name(row, 'BuyUM')
                 ET.SubElement(article, 'ugpentry').text = (
-                    '3' if getName(row, 'BuyUM') == 'PCS' else '8'
+                    '3' if get_name(row, 'BuyUM') == 'PCS' else '8'
                 )
                 ET.SubElement(article, 'itemRemarks1').text = sku.get('regular_discount_remarks')
 
@@ -1504,93 +1655,101 @@ async def alfamart_v2_xml(selected_file):
     except Exception as e:
         return failed_conversion_message(e)
 
+import unicodedata
+SM_STORE_ALIASES = {
+    "SMCo THE PARKWAY GENERAL TRIAS CAVI": "SMCO THE PARKWAY GENERAL TRIAS CAVITE",
+    "SVI SM EAST ORTIGAS": "SVI ORTIGAS",
+    "SMCo DASSALITRAN": "SMCO DAS-SALITRAN",
+    "SMCo CEDAR PEAK BAGUIO": "SMCo CEDAR PEAK",
+    "SMCo CHERRY SUMULONG": "SMCO ANTIPOLO",
+    "SVI ANTIPOLO": "SVI COGEO ANTIPOLO",
+    "SMCo AGORA LUCENA": "SMCO CM RECTO LUCENA",
+    "SMCo METRO PLAZA VICAS CAMARIN": "SMCo CAMARIN",
+    "SMCo PARKWAY GENERAL TRIAS CAVITE": "SMCo THE PARKWAY GENERAL TRIAS CAVITE",
+    "SSMI - CONGRESSIONAL": "SSM  CONGRESSIONAL",
+    "SMCo SAN FERNANDO PAMPANGA": "SMCO TELABASTAGAN"
+}
 
-async def sm_v2_xml(selected_file):
+
+def _sm_norm(s):
+    return " ".join(unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode().upper().replace(".", "").split())
+
+
+def resolve_sm_store(name):
+    """Return the SM_STORES key for a source SiteName, or None."""
+    n = _sm_norm(name)
+    aliases = {_sm_norm(k): v for k, v in SM_STORE_ALIASES.items()}
+    stores = {_sm_norm(k): k for k in SM_STORES}
+    n = _sm_norm(aliases.get(n, n))
+    if n in stores:
+        return stores[n]
+    # shortcut: SM cuts names at 35 chars; prefix match only when unique
+    if len(n) >= 35:
+        hits = [k for nk, k in stores.items() if nk.startswith(n)]
+        if len(hits) == 1:
+            return hits[0]
+    return None
+
+async def sm_v2_backtrack_xml(selected_file):
     try:
         content = await selected_file.read()
         selected_file.file.seek(0)
         tree = ET.parse(BytesIO(content))
         root = tree.getroot()
 
-        for row in root.findall('row'):
-            key = (
-                getName(row, 'DocumentType'),
-                getName(row, 'CompanyName'),
-                getName(row, 'PostDate'),
-                getName(row, 'PostTime'),
-                getName(row, 'VendorName'),
-                getName(row, 'VendorCode'),
-                getName(row, 'TermsDiscount'),
-                getName(row, 'SiteCode'),
-                getName(row, 'SiteName'),
-                getName(row, 'SiteAddress'),
-                getName(row, 'SiteTIN'),
-                getName(row, 'DocumentNumber'),
-                getName(row, 'DateEntry'),
-                getName(row, 'DateCancel'),
-                getName(row, 'DateReceipt'),
-                getName(row, 'DeliveryMessage'),
-                getName(row, 'TotalAmount'),
-            )
-            if key not in po_groups:
-                po_groups[key] = []
-            po_groups[key].append(row)
+        pos = {}
+        for node in list(root.findall('document')) + list(root.findall('row')):
+            if node.tag == 'document':
+                src_header = node.find('header')
+                src_body = node.find('body')
+                src_articles = src_body.findall('article') if src_body is not None else []
+            else:
+                src_header, src_articles = node, [node]
+            if src_header is None:
+                continue
+            po = pos.setdefault(get_name(src_header, 'DocumentNumber'), {'header': src_header, 'articles': []})
+            po['articles'].extend(src_articles)
 
         xml_root = ET.Element("xml")
         no_sites = set()
 
-        self_mapping = {
-            "SMCo THE PARKWAY GENERAL TRIAS CAVI": "SMCO PARKWAY GENERAL TRIAS",
-            "SVI SM EAST ORTIGAS": "SVI ORTIGAS",
-            "SMCo DASSALITRAN": "SMCO DAS-SALITRAN",
-            "SMCo CEDAR PEAK BAGUIO": "SMCo CEDAR PEAK",
-            "SMCo CHERRY SUMULONG": "SMCo ANTIPOLO",
-            "SVI ANTIPOLO": "SVI COGEO ANTIPOLO",
-            "SMCo AGORA LUCENA": "SMCO CM RECTO LUCENA",
-            "SMCo METRO PLAZA VICAS CAMARIN": "SMCo CAMARIN"
-        }
+        for poNumber, po in pos.items():
+            src_header = po['header']
+            sitename = get_name(src_header, 'SiteName')
+            dateEntry = get_name(src_header, 'DateEntry')
+            dateReceipt = get_name(src_header, 'DateReceipt')
+            dateCancel = get_name(src_header, 'DateCancel')
 
-        # 1. Warehouse
-        # 2. Delivery Date (DateReceipt - h[14])
-        # 3. Customer/Store Name (resolved SiteName - h[8])
-        def get_sort_key(item):
-            h, _ = item
-            effective_name = self_mapping.get(h[8], h[8])
-            store_info = SM_STORES.get(effective_name, {})
+            prefix = sitename.upper()
+            if prefix.startswith("SMCO"):
+                cardcode = "C16-12280"
+                cardname = "SANFORD MARKETING CORPORATION"
+            elif prefix.startswith("SVI"):
+                cardcode = "C16-12279"
+                cardname = "SUPERVALUE INC."
+            elif prefix.startswith("SSM"):
+                cardcode = "C16-12278"
+                cardname = "SUPER SHOPPING MARKET INC."
+            elif prefix.startswith("PSI"):
+                cardcode = "C16-12092"
+                cardname = "PASIG SUPERMARKET INC."
+            else:
+                cardcode = get_name(src_header, 'SiteCode')
+                cardname = sitename
 
-            date_str = h[14]
-            try:
-                parts = date_str.split("/")
-                sortable_date = f"{parts[2]}/{parts[0]}/{parts[1]}"  # → "2026/05/12"
-            except Exception:
-                sortable_date = date_str
+            resolved_name = resolve_sm_store(sitename)
 
-            return (
-                store_info.get("Warehouse", ""),  # 1. Warehouse
-                sortable_date,  # 2. DateReceipt (converted for correct sort)
-                effective_name.upper()  # 3. Store name (case-insensitive alpha sort)
-            )
+            if resolved_name:
+                warehouse = SM_STORES[resolved_name].get("Warehouse", "")
+                item_warehouse = SM_STORES[resolved_name].get("ItemWarehouse", "")
+            else:
+                warehouse = ""
+                item_warehouse = ""
+                resolved_name = sitename
+                no_sites.add(f"{poNumber} - {sitename}")
 
-        for row in root.findall('row'):
-            key = (
-                getName(row, 'DocumentNumber'),
-                getName(row, 'SiteCode'),
-                getName(row, 'SiteName'),
-                getName(row, 'DateEntry'),
-                getName(row, 'DateReceipt'),
-                getName(row, 'TotalAmount'),
-                getName(row, 'DeliveryMessage'),
-                getName(row, 'DateCancel'),
-            )
-            if key not in po_groups:
-                po_groups[key] = []
-            po_groups[key].append(row)
-
-        xml_root = ET.Element("xml")
-
-        for (poNumber, cardcode, cardname, dateEntry, dateReceipt, poCost, comment,
-             dateCancel), rows in po_groups.items():
             document = ET.SubElement(xml_root, 'document')
+
             # Header
             header = ET.SubElement(document, 'header')
             ET.SubElement(header, 'poNumber').text = poNumber
@@ -1598,55 +1757,20 @@ async def sm_v2_xml(selected_file):
             ET.SubElement(header, 'cardname').text = cardname
             ET.SubElement(header, 'dateReceipt').text = dateEntry
             ET.SubElement(header, 'dateDelivery').text = dateReceipt
-
-            warehouse = ""
-            item_warehouse = ""
-
-            store = SM_STORES.get(SiteName, {})
-            self_store = self_mapping.get(SiteName, "")
-
-            if self_store:
-                SiteName = self_store
-
-            if self_store in SM_STORES:
-                curr_store = SM_STORES.get(self_store, "")
-                card_code = curr_store.get("CardCode", "")
-                card_name = curr_store.get("CardName", "")
-                warehouse = curr_store.get("Warehouse", "")
-                item_warehouse = curr_store.get("ItemWarehouse", "")
-
-            elif store or SiteName in SM_STORES:
-                card_code = store.get("CardCode", "Unknown")
-                card_name = store.get("CardName", "Unknown")
-                warehouse = store.get("Warehouse", "")
-                item_warehouse = store.get("ItemWarehouse", "")
-
-            else:
-                no_sites.add(f"{DocumentNumber} - {SiteName}")
+            ET.SubElement(header, 'Warehouse').text = warehouse
+            ET.SubElement(header, 'ShipToCode').text = resolved_name.upper()
 
             # Footer
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-
             ET.SubElement(importantNotification,
-                          'Remarks').text = f"PO# {poNumber} SM - {cardname} \n CANCEL DATE: {dateCancel}"
+                          'Remarks').text = f"PO# {poNumber} SM - {resolved_name} \n CANCEL DATE: {dateCancel}"
 
-            # Body
-            body = ET.SubElement(document, 'body')
-
-            total = 0
-
-            ET.SubElement(header, 'Warehouse').text = warehouse
-            ET.SubElement(header, 'ShipToCode').text = SiteName.upper()
-
-            body = ET.SubElement(document, 'body')
-
-            LineNumber = 0
-
+            # Aggregate articles by SKU
             aggregated_items = {}
 
-            for row in rows:
-                sku_key = getName(row, 'SKUMatCode')
+            for src_article in po['articles']:
+                sku_key = get_name(src_article, 'SKUMatCode')
                 product_data = SM_PRICE.get(sku_key)
 
                 if not product_data:
@@ -1654,49 +1778,42 @@ async def sm_v2_xml(selected_file):
                     continue
 
                 try:
-                    qty = float(getName(row, 'BuyQty') or 0)
+                    qty = float(get_name(src_article, 'BuyQty') or 0)
                 except ValueError:
                     qty = 0
 
                 if sku_key in aggregated_items:
-                    continue
-                    # aggregated_items[sku_key]['total_qty'] += qty
+                    aggregated_items[sku_key]['qty'] += qty
                 else:
                     aggregated_items[sku_key] = {
-                        'total_qty': qty,
-                        'platform_item_code': product_data['platform_item_code'],
-                        'platform_item_name': product_data['platform_item_name'],
-                        'unit_price': float(str(product_data['unit_price']).replace(',', '')),
-                        'display_price': product_data['unit_price'],
-                        'discount': product_data['regular_discount'],
-                        'discount_remarks': product_data['regular_discount_remarks'],
-                        'BuyUM': getName(row, 'BuyUM'),
-                        'UPC': getName(row, 'UPC'),
-                        'Package': getName(row, 'Package'),
-                        'SellUM': getName(row, 'SellUM')
+                        'qty': qty,
+                        'data': product_data,
+                        'discount2': get_name(src_article, 'Discount2'),
                     }
 
+            # Body
+            body = ET.SubElement(document, 'body')
+            total = 0
 
             for sku_key, item in aggregated_items.items():
-                sku = getName(row, 'SKUMatCode')
+                sm_data = item['data']
+                qty = item['qty']
+                unit_price = float(str(sm_data['unit_price']).replace(',', ''))
+                total += unit_price * qty
+
                 article = ET.SubElement(body, 'article')
-                total += item_total_price
-
-                LineNumber += 1
-                ET.SubElement(article, 'qty').text = getName(row, 'BuyQty')
+                ET.SubElement(article, 'qty').text = f"{qty:g}"
                 ET.SubElement(article, 'uom').text = 'PCS'
-                ET.SubElement(article, 'discount2').text = getName(row, 'Discount2')
+                ET.SubElement(article, 'discount2').text = item['discount2']
+                ET.SubElement(article, 'SKU').text = sm_data['platform_item_code']
+                ET.SubElement(article, 'skuDescription').text = sm_data['platform_item_name']
+                ET.SubElement(article, 'price').text = sm_data['unit_price']
+                ET.SubElement(article, 'discount1').text = sm_data['regular_discount_remarks']
+                ET.SubElement(article, 'Warehouse').text = item_warehouse
 
-                if sku in SM_PRICE:
-                    sm_data = SM_PRICE[sku]
-                    ET.SubElement(article, 'SKU').text = sm_data['platform_item_code']
-                    ET.SubElement(article, 'skuDescription').text = sm_data['platform_item_name']
-                    ET.SubElement(article, 'price').text = sm_data['unit_price']
-                    ET.SubElement(article, 'discount1').text = sm_data['regular_discount_remarks']
-                    total += float(sm_data['unit_price'].replace(',', '')) * float(getName(row, 'BuyQty'))
+            ET.SubElement(footer, 'poCost').text = str(round(total, 2))
 
-            ET.SubElement(footer, 'poCost').text = str(total)
-
+        pprint.pprint(f"{no_sites}")
         xml_bytes = BytesIO()
         output_file = f"{selected_file.filename}_converted.xml"
         ET.ElementTree(xml_root).write(xml_bytes, encoding="utf-8", xml_declaration=True)
@@ -1707,6 +1824,131 @@ async def sm_v2_xml(selected_file):
         traceback.print_exc()
         return failed_conversion_message(e)
 
+async def sm_v2_xml(selected_file):
+    try:
+        content = await selected_file.read()
+        selected_file.file.seek(0)
+        tree = ET.parse(BytesIO(content))
+        root = tree.getroot()
+
+        pos = {}
+        for row in root.findall('row'):
+            po = pos.setdefault(get_name(row, 'DocumentNumber'), {'header': row, 'rows': []})
+            po['rows'].append(row)
+
+        xml_root = ET.Element("xml")
+        no_sites = set()
+
+        for poNumber, po in pos.items():
+            src_header = po['header']
+            sitename = get_name(src_header, 'SiteName')
+            dateEntry = get_name(src_header, 'DateEntry')
+            dateReceipt = get_name(src_header, 'DateReceipt')
+            dateCancel = get_name(src_header, 'DateCancel')
+
+            prefix = sitename.upper()
+            if prefix.startswith("SMCO"):
+                cardcode = "C16-12280"
+                cardname = "SANFORD MARKETING CORPORATION"
+            elif prefix.startswith("SVI"):
+                cardcode = "C16-12279"
+                cardname = "SUPERVALUE INC."
+            elif prefix.startswith("SSM"):
+                cardcode = "C16-12278"
+                cardname = "SUPER SHOPPING MARKET INC."
+            elif prefix.startswith("PSI"):
+                cardcode = "C16-12092"
+                cardname = "PASIG SUPERMARKET INC."
+            else:
+                cardcode = get_name(src_header, 'SiteCode')
+                cardname = sitename
+
+            resolved_name = resolve_sm_store(sitename)
+
+            if resolved_name:
+                warehouse = SM_STORES[resolved_name].get("Warehouse", "")
+                item_warehouse = SM_STORES[resolved_name].get("ItemWarehouse", "")
+            else:
+                warehouse = ""
+                item_warehouse = ""
+                resolved_name = sitename
+                no_sites.add(f"{poNumber} - {sitename}")
+
+            document = ET.SubElement(xml_root, 'document')
+
+            # Header
+            header = ET.SubElement(document, 'header')
+            ET.SubElement(header, 'poNumber').text = poNumber
+            ET.SubElement(header, 'cardcode').text = cardcode
+            ET.SubElement(header, 'cardname').text = cardname
+            ET.SubElement(header, 'dateReceipt').text = dateEntry
+            ET.SubElement(header, 'dateDelivery').text = dateReceipt
+            ET.SubElement(header, 'Warehouse').text = warehouse
+            ET.SubElement(header, 'ShipToCode').text = resolved_name.upper()
+
+            # Footer
+            footer = ET.SubElement(document, 'footer')
+            importantNotification = ET.SubElement(footer, 'ImportantNotification')
+            ET.SubElement(importantNotification,
+                          'Remarks').text = f"PO# {poNumber} SM - {resolved_name} \n CANCEL DATE: {dateCancel}"
+
+            # Aggregate articles by SKU
+            aggregated_items = {}
+
+            for row in po['rows']:
+                sku_key = get_name(row, 'SKUMatCode')
+                product_data = SM_PRICE.get(sku_key)
+
+                if not product_data:
+                    print(f"Warning: SKU {sku_key} not found in SM Items")
+                    continue
+
+                try:
+                    qty = float(get_name(row, 'BuyQty') or 0)
+                except ValueError:
+                    qty = 0
+
+                if sku_key in aggregated_items:
+                    aggregated_items[sku_key]['qty'] += qty
+                else:
+                    aggregated_items[sku_key] = {
+                        'qty': qty,
+                        'data': product_data,
+                        'discount2': get_name(row, 'Discount2'),
+                    }
+
+            # Body
+            body = ET.SubElement(document, 'body')
+            total = 0
+
+            for sku_key, item in aggregated_items.items():
+                sm_data = item['data']
+                qty = item['qty']
+                unit_price = float(str(sm_data['unit_price']).replace(',', ''))
+                total += unit_price * qty
+
+                article = ET.SubElement(body, 'article')
+                ET.SubElement(article, 'qty').text = f"{qty:g}"
+                ET.SubElement(article, 'uom').text = 'PCS'
+                ET.SubElement(article, 'discount2').text = item['discount2']
+                ET.SubElement(article, 'SKU').text = sm_data['platform_item_code']
+                ET.SubElement(article, 'skuDescription').text = sm_data['platform_item_name']
+                ET.SubElement(article, 'price').text = sm_data['unit_price']
+                ET.SubElement(article, 'discount1').text = sm_data['regular_discount_remarks']
+                ET.SubElement(article, 'Warehouse').text = item_warehouse
+
+            ET.SubElement(footer, 'poCost').text = str(round(total, 2))
+
+        pprint.pprint(f"{no_sites}")
+        xml_bytes = BytesIO()
+        output_file = f"{selected_file.filename}_converted.xml"
+        ET.ElementTree(xml_root).write(xml_bytes, encoding="utf-8", xml_declaration=True)
+        xml_content = xml_bytes.getvalue()
+        return ("Success", f"File Converted:\n{output_file}", xml_content)
+
+    except Exception as e:
+        traceback.print_exc()
+        return failed_conversion_message(e)
 
 # ADRE
 async def sm_grn(selected_file):
@@ -1718,20 +1960,20 @@ async def sm_grn(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'buisnessName'),
-                getName(row, 'title'),
-                getName(row, 'date'),
-                getName(row, 'vendorCode'),
-                getName(row, 'vendorName'),
-                getName(row, 'receiptDate'),
-                getName(row, 'TermsandDiscount'),
-                getName(row, 'SiteCode'),
-                getName(row, 'SiteName'),
-                getName(row, 'ShipTo'),
-                getName(row, 'GRNumber'),
-                getName(row, 'PONumber'),
-                getName(row, 'CancelDate'),
-                getName(row, 'Totalarticles'),
+                get_name(row, 'buisnessName'),
+                get_name(row, 'title'),
+                get_name(row, 'date'),
+                get_name(row, 'vendorCode'),
+                get_name(row, 'vendorName'),
+                get_name(row, 'receiptDate'),
+                get_name(row, 'TermsandDiscount'),
+                get_name(row, 'SiteCode'),
+                get_name(row, 'SiteName'),
+                get_name(row, 'ShipTo'),
+                get_name(row, 'GRNumber'),
+                get_name(row, 'PONumber'),
+                get_name(row, 'CancelDate'),
+                get_name(row, 'Totalarticles'),
             )
             if key not in po_groups:
                 po_groups[key] = []
@@ -1762,14 +2004,14 @@ async def sm_grn(selected_file):
 
             for row in rows:
                 article = ET.SubElement(document, 'documentDetails')
-                ET.SubElement(article, 'ArticleNumber').text = getName(row, 'ArticleNumber')
-                ET.SubElement(article, 'ArticleDescription').text = getName(row, 'ArticleDescription')
-                ET.SubElement(article, 'UPC').text = getName(row, 'UPC')
-                ET.SubElement(article, 'UOM').text = getName(row, 'UOM')
-                ET.SubElement(article, 'ReceivedQty').text = getName(row, 'ReceivedQty')
+                ET.SubElement(article, 'ArticleNumber').text = get_name(row, 'ArticleNumber')
+                ET.SubElement(article, 'ArticleDescription').text = get_name(row, 'ArticleDescription')
+                ET.SubElement(article, 'UPC').text = get_name(row, 'UPC')
+                ET.SubElement(article, 'UOM').text = get_name(row, 'UOM')
+                ET.SubElement(article, 'ReceivedQty').text = get_name(row, 'ReceivedQty')
 
             # Footer
-            ET.SubElement(document, 'ImportantRemarks').text = getName(row, 'ImportantRemarks')
+            ET.SubElement(document, 'ImportantRemarks').text = get_name(row, 'ImportantRemarks')
 
         xml_bytes = BytesIO()
         output_file = f"{selected_file.filename}_converted.xml"
@@ -1780,8 +2022,6 @@ async def sm_grn(selected_file):
     except Exception as e:
         return failed_conversion_message(e)
 
-
-# sap
 async def sm_v1_sap_xml(selected_file):
     try:
         content = await selected_file.read()
@@ -1792,23 +2032,210 @@ async def sm_v1_sap_xml(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'DocumentType'),
-                getName(row, 'CompanyName'),
-                getName(row, 'PostDate'),
-                getName(row, 'PostTime'),
-                getName(row, 'VendorName'),
-                getName(row, 'VendorCode'),
-                getName(row, 'TermsDiscount'),
-                getName(row, 'SiteCode'),
-                getName(row, 'SiteName'),
-                getName(row, 'SiteAddress'),
-                getName(row, 'SiteTIN'),
-                getName(row, 'DocumentNumber'),
-                getName(row, 'DateEntry'),
-                getName(row, 'DateCancel'),
-                getName(row, 'DateReceipt'),
-                getName(row, 'DeliveryMessage'),
-                getName(row, 'TotalAmount'),
+                get_name(row, 'DocumentTitle'),
+                get_name(row, 'CompanyName'),
+                get_name(row, 'PostDate'),
+                get_name(row, 'PostTime'),
+                get_name(row, 'VendorName'),
+                get_name(row, 'VendorCode'),
+                get_name(row, 'TermsDiscount'),
+                get_name(row, 'SiteCode'),
+                get_name(row, 'SiteName'),
+                get_name(row, 'SiteAddress'),
+                get_name(row, 'SiteTIN'),
+                get_name(row, 'PONo'),
+                get_name(row, 'CreationDate'),
+                get_name(row, 'CancelDate'),
+                get_name(row, 'DeliveryDate'),
+                get_name(row, 'OrderType'),
+                get_name(row, 'TotalAmount'),
+            )
+            if key not in po_groups:
+                po_groups[key] = []
+            po_groups[key].append(row)
+
+        xml_root = ET.Element("xml")
+        no_sites = set()
+
+        # 1. Warehouse
+        # 2. Delivery Date (DateReceipt - h[14])
+        # 3. Customer/Store Name (resolved SiteName - h[8])
+        def get_sort_key(item):
+            h, _ = item
+            effective_name = resolve_sm_store(h[8]) or h[8]
+            store_info = SM_STORES.get(effective_name, {})
+
+            date_str = h[14]
+            try:
+                parts = date_str.split("/")
+                sortable_date = f"{parts[2]}/{parts[0]}/{parts[1]}"  # → "2026/05/12"
+            except Exception:
+                sortable_date = date_str
+
+            return (
+                store_info.get("Warehouse", ""),  # 1. Warehouse
+                sortable_date,  # 2. DateReceipt (converted for correct sort)
+                effective_name.upper()  # 3. Store name (case-insensitive alpha sort)
+            )
+
+        for key, rows in sorted(po_groups.items(), key=get_sort_key):
+            (DocumentType, CompanyName, PostDate, PostTime, VendorName, VendorCode,
+             TermsDiscount, SiteCode, SiteName, SiteAddress, SiteTIN, DocumentNumber,
+             DateEntry, DateCancel, DateReceipt, DeliveryMessage, TotalAmount) = key
+
+            total = 0
+            document = ET.SubElement(xml_root, 'document')
+
+            # Header
+            header = ET.SubElement(document, 'header')
+            ET.SubElement(header, 'DocumentType').text = DocumentType
+
+            card_code = ""
+            card_name = ""
+            warehouse = ""
+            item_warehouse = ""
+
+            prefix = SiteName.upper()
+            if prefix.startswith("SMCO"):
+                card_code = "C16-12280"
+                card_name = "SANFORD MARKETING CORPORATION"
+            elif prefix.startswith("SVI"):
+                card_code = "C16-12279"
+                card_name = "SUPERVALUE INC."
+            elif prefix.startswith("SSM"):
+                card_code = "C16-12278"
+                card_name = "SUPER SHOPPING MARKET INC."
+            elif prefix.startswith("PSI"):
+                card_code = "C16-12092"
+                card_name = "PASIG SUPERMARKET INC."
+
+            resolved_name = resolve_sm_store(SiteName)
+
+            if resolved_name:
+                warehouse = SM_STORES[resolved_name].get("Warehouse", "")
+                item_warehouse = SM_STORES[resolved_name].get("ItemWarehouse", "")
+                SiteName = resolved_name
+            else:
+                no_sites.add(f"{DocumentNumber} - {SiteName}")
+
+            ET.SubElement(header, 'SiteCode').text = card_code
+            ET.SubElement(header, 'CompanyName').text = card_name
+            ET.SubElement(header, 'PostDate').text = PostDate
+            ET.SubElement(header, 'PostTime').text = PostTime
+            ET.SubElement(header, 'VendorName').text = VendorName
+            ET.SubElement(header, 'VendorCode').text = VendorCode
+            ET.SubElement(header, 'TermsDiscount').text = TermsDiscount
+            ET.SubElement(header, 'SiteName').text = SiteName
+            ET.SubElement(header, 'SiteAddress').text = SiteAddress
+            ET.SubElement(header, 'SiteTIN').text = SiteTIN
+            ET.SubElement(header, 'DocumentNumber').text = DocumentNumber
+            ET.SubElement(header, 'DateEntry').text = DateEntry
+            ET.SubElement(header, 'DateCancel').text = DateCancel
+            ET.SubElement(header, 'DateReceipt').text = DateReceipt
+            ET.SubElement(header, 'DiscountMessage').text = ''
+            ET.SubElement(header, 'ArticleCount').text = ''
+            ET.SubElement(header, 'DeliveryMessage').text = DeliveryMessage
+            ET.SubElement(header, 'Remarks').text = f"PO# {DocumentNumber} - SM V1 \n CANCEL DATE: {DateCancel}"
+            ET.SubElement(header, 'Warehouse').text = warehouse
+            ET.SubElement(header, 'ShipToCode').text = SiteName.upper()
+
+            body = ET.SubElement(document, 'body')
+
+            LineNumber = 0
+            aggregated_items = {}
+
+            for row in rows:
+                sku_key = get_name(row, 'ArticleCode')
+                product_data = SM_PRICE.get(sku_key)
+
+                if not product_data:
+                    print(f"Warning: SKU {sku_key} not found in SM Items")
+                    continue
+
+                try:
+                    qty = float(get_name(row, 'Qty') or 0)
+                except ValueError:
+                    qty = 0
+
+                if sku_key in aggregated_items:
+                    aggregated_items[sku_key]['total_qty'] += qty
+                else:
+                    aggregated_items[sku_key] = {
+                        'total_qty': qty,
+                        'platform_item_code': product_data['platform_item_code'],
+                        'platform_item_name': product_data['platform_item_name'],
+                        'unit_price': float(str(product_data['unit_price']).replace(',', '')),
+                        'display_price': product_data['unit_price'],
+                        'discount': product_data['regular_discount'],
+                        'discount_remarks': product_data['regular_discount_remarks'],
+                        'BuyUM': get_name(row, 'UOM'),
+                        'UPC': get_name(row, 'Barcode'),
+                        'Package': get_name(row, 'Package'),
+                        'SellUM': get_name(row, 'SellUOM')
+                    }
+
+            for sku_key, item in aggregated_items.items():
+                LineNumber += 1
+                article = ET.SubElement(body, 'article')
+
+                item_total_price = item['unit_price'] * item['total_qty']
+                total += item_total_price
+
+                ET.SubElement(article, 'LineNumber').text = str(LineNumber)
+                ET.SubElement(article, 'SKUMatCode').text = str(item['platform_item_code'])
+                ET.SubElement(article, 'Description').text = str(item['platform_item_name'])
+                ET.SubElement(article, 'BuyQty').text = str(item['total_qty'])
+                ET.SubElement(article, 'BuyCost').text = str(item['display_price'])
+                ET.SubElement(article, 'Discount').text = str(item['discount'])
+                ET.SubElement(article, 'DiscountRemarks').text = str(item['discount_remarks'])
+                ET.SubElement(article, 'BuyUM').text = str(item['BuyUM'])
+                ET.SubElement(article, 'UPC').text = str(item['UPC'])
+                ET.SubElement(article, 'Package').text = str(item['Package'])
+                ET.SubElement(article, 'SellUM').text = str(item['SellUM'])
+                ET.SubElement(article, 'Warehouse').text = item_warehouse
+
+            # Footer
+            footer = ET.SubElement(document, 'footer')
+            ET.SubElement(footer, 'TotalAmount').text = "{:.2f}".format(total)
+
+        pprint.pprint(f"{no_sites}")
+        xml_bytes = BytesIO()
+        output_file = f"{selected_file.filename}_converted.xml"
+        ET.ElementTree(xml_root).write(xml_bytes, encoding="utf-8", xml_declaration=True)
+        xml_content = xml_bytes.getvalue()
+        return ("Success", f"File Converted:\n{output_file}", xml_content)
+
+    except Exception as e:
+        traceback.print_exc()
+        return failed_conversion_message(e)
+
+async def sm_v1_sap_multi_site_consolidation_xml(selected_file):
+    try:
+        content = await selected_file.read()
+        selected_file.file.seek(0)
+        tree = ET.parse(BytesIO(content))
+        root = tree.getroot()
+        po_groups = {}
+
+        for row in root.findall('row'):
+            key = (
+                get_name(row, 'DocumentTitle'),
+                get_name(row, 'CompanyName'),
+                get_name(row, 'PostDate'),
+                get_name(row, 'PostTime'),
+                get_name(row, 'VendorName'),
+                get_name(row, 'VendorCode'),
+                get_name(row, 'TermsDiscount'),
+                get_name(row, 'SiteCode'),
+                get_name(row, 'SiteName'),
+                get_name(row, 'SiteAddress'),
+                get_name(row, 'SiteTIN'),
+                get_name(row, 'PONo'),
+                get_name(row, 'CreationDate'),
+                get_name(row, 'CancelDate'),
+                get_name(row, 'DeliveryDate'),
+                get_name(row, 'OrderType'),
+                get_name(row, 'TotalAmount'),
             )
             if key not in po_groups:
                 po_groups[key] = []
@@ -1911,13 +2338,11 @@ async def sm_v1_sap_xml(selected_file):
 
             body = ET.SubElement(document, 'body')
 
-
             LineNumber = 0
-
             aggregated_items = {}
 
             for row in rows:
-                sku_key = getName(row, 'SKUMatCode')
+                sku_key = get_name(row, 'ArticleCode')
                 product_data = SM_PRICE.get(sku_key)
 
                 if not product_data:
@@ -1925,13 +2350,12 @@ async def sm_v1_sap_xml(selected_file):
                     continue
 
                 try:
-                    qty = float(getName(row, 'BuyQty') or 0)
+                    qty = float(get_name(row, 'Qty') or 0)
                 except ValueError:
                     qty = 0
 
                 if sku_key in aggregated_items:
-                    continue
-                    # aggregated_items[sku_key]['total_qty'] += qty
+                    aggregated_items[sku_key]['total_qty'] = qty
                 else:
                     aggregated_items[sku_key] = {
                         'total_qty': qty,
@@ -1941,17 +2365,18 @@ async def sm_v1_sap_xml(selected_file):
                         'display_price': product_data['unit_price'],
                         'discount': product_data['regular_discount'],
                         'discount_remarks': product_data['regular_discount_remarks'],
-                        'BuyUM': getName(row, 'BuyUM'),
-                        'UPC': getName(row, 'UPC'),
-                        'Package': getName(row, 'Package'),
-                        'SellUM': getName(row, 'SellUM')
+                        'BuyUM': get_name(row, 'UOM'),
+                        'UPC': get_name(row, 'Barcode'),
+                        'Package': get_name(row, 'Package'),
+                        'SellUM': get_name(row, 'SellUOM')
                     }
+
             for sku_key, item in aggregated_items.items():
                 LineNumber += 1
                 article = ET.SubElement(body, 'article')
 
                 item_total_price = item['unit_price'] * item['total_qty']
-                total += item_total_price
+                total = item_total_price
 
                 ET.SubElement(article, 'LineNumber').text = str(LineNumber)
                 ET.SubElement(article, 'SKUMatCode').text = str(item['platform_item_code'])
@@ -1966,7 +2391,7 @@ async def sm_v1_sap_xml(selected_file):
                 ET.SubElement(article, 'SellUM').text = str(item['SellUM'])
                 ET.SubElement(article, 'Warehouse').text = item_warehouse
 
-                # Footer
+            # Footer
             footer = ET.SubElement(document, 'footer')
             ET.SubElement(footer, 'TotalAmount').text = "{:.2f}".format(total)
 
@@ -1981,7 +2406,6 @@ async def sm_v1_sap_xml(selected_file):
         traceback.print_exc()
         return failed_conversion_message(e)
 
-
 # Adre
 async def sm_v1_xml(selected_file):
     try:
@@ -1993,24 +2417,24 @@ async def sm_v1_xml(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'DocumentType'),
-                getName(row, 'CompanyName'),
-                getName(row, 'PostDate'),
-                getName(row, 'PostTime'),
-                getName(row, 'VendorName'),
-                getName(row, 'VendorCode'),
-                getName(row, 'TermsDiscount'),
-                getName(row, 'SiteCode'),
-                getName(row, 'SiteName'),
-                getName(row, 'SiteAddress'),
-                getName(row, 'SiteTIN'),
-                getName(row, 'DocumentNumber'),
-                getName(row, 'DateEntry'),
-                getName(row, 'DateCancel'),
-                getName(row, 'DateReceipt'),
-                getName(row, 'DiscountMessage'),
-                getName(row, 'DeliveryMessage'),
-                getName(row, 'TotalAmount'),
+                get_name(row, 'DocumentType'),
+                get_name(row, 'CompanyName'),
+                get_name(row, 'PostDate'),
+                get_name(row, 'PostTime'),
+                get_name(row, 'VendorName'),
+                get_name(row, 'VendorCode'),
+                get_name(row, 'TermsDiscount'),
+                get_name(row, 'SiteCode'),
+                get_name(row, 'SiteName'),
+                get_name(row, 'SiteAddress'),
+                get_name(row, 'SiteTIN'),
+                get_name(row, 'DocumentNumber'),
+                get_name(row, 'DateEntry'),
+                get_name(row, 'DateCancel'),
+                get_name(row, 'DateReceipt'),
+                get_name(row, 'DiscountMessage'),
+                get_name(row, 'DeliveryMessage'),
+                get_name(row, 'TotalAmount'),
             )
             if key not in po_groups:
                 po_groups[key] = []
@@ -2051,23 +2475,23 @@ async def sm_v1_xml(selected_file):
                 article = ET.SubElement(body, 'article')
                 LineNumber += 1
                 ET.SubElement(article, 'LineNumber').text = str(LineNumber)
-                ET.SubElement(article, 'SKUMatCode').text = getName(row, 'SKUMatCode')
+                ET.SubElement(article, 'SKUMatCode').text = get_name(row, 'SKUMatCode')
 
                 ArticleDescription = ET.SubElement(article, 'ArticleDescription')
-                ET.SubElement(ArticleDescription, 'Description').text = getName(row, 'Description')
-                ET.SubElement(ArticleDescription, 'Discount').text = getName(row, 'Discount1')
-                ET.SubElement(article, 'UPC').text = getName(row, 'UPC')
-                ET.SubElement(article, 'BuyQty').text = getName(row, 'BuyQty')
-                ET.SubElement(article, 'BuyCost').text = getName(row, 'BuyCost')
-                ET.SubElement(article, 'BuyUM').text = getName(row, 'BuyUM')
-                ET.SubElement(article, 'Package').text = getName(row, 'Package')
-                ET.SubElement(article, 'SellUM').text = getName(row, 'SellUM')
+                ET.SubElement(ArticleDescription, 'Description').text = get_name(row, 'Description')
+                ET.SubElement(ArticleDescription, 'Discount').text = get_name(row, 'Discount1')
+                ET.SubElement(article, 'UPC').text = get_name(row, 'UPC')
+                ET.SubElement(article, 'BuyQty').text = get_name(row, 'BuyQty')
+                ET.SubElement(article, 'BuyCost').text = get_name(row, 'BuyCost')
+                ET.SubElement(article, 'BuyUM').text = get_name(row, 'BuyUM')
+                ET.SubElement(article, 'Package').text = get_name(row, 'Package')
+                ET.SubElement(article, 'SellUM').text = get_name(row, 'SellUM')
 
             # Footer
             footer = ET.SubElement(document, 'footer')
             ET.SubElement(footer, 'TotalAmount').text = ''
             ET.SubElement(footer, 'TotalAmount').text = TotalAmount
-            ET.SubElement(footer, 'ImportantNotification').text = getName(row, 'ImportantNotification')
+            ET.SubElement(footer, 'ImportantNotification').text = get_name(row, 'ImportantNotification')
 
         xml_bytes = BytesIO()
         output_file = f"{selected_file.filename}_converted.xml"
@@ -2080,7 +2504,6 @@ async def sm_v1_xml(selected_file):
 
 async def waltermart_xml(uploaded_file):
     try:
-
         content = await uploaded_file.read()
         filename = uploaded_file.filename.lower()
 
@@ -2121,7 +2544,7 @@ async def waltermart_xml(uploaded_file):
 
             for xml_row in source_root.findall("row"):
 
-                po_number = getName(xml_row, "poNumber")
+                po_number = get_name(xml_row, "poNumber")
 
                 if po_number not in po_groups:
                     po_groups[po_number] = []
@@ -2134,11 +2557,11 @@ async def waltermart_xml(uploaded_file):
 
             first_row = rows[0]
 
-            location = getName(first_row, "location").upper()
+            location = get_name(first_row, "location").upper()
 
-            date_str = getName(first_row, "dateReceipt")
+            date_str = get_name(first_row, "dateReceipt")
 
-            vendor_name = getName(first_row, "vendorName").upper()
+            vendor_name = get_name(first_row, "vendorName").upper()
 
             try:
                 delivery_date = datetime.strptime(
@@ -2184,13 +2607,13 @@ async def waltermart_xml(uploaded_file):
             # )
 
             location = " ".join((
-                    getName(first_row, "company")
-                    .replace(",", "")
-                    + " - "
-                    + getName(first_row, "location")
-                    .replace("WALTERMART-", "")
-                    .replace("WM", "")
-                    .replace("PROD", "")
+                                        get_name(first_row, "company")
+                                        .replace(",", "")
+                                        + " - "
+                                        + get_name(first_row, "location")
+                                        .replace("WALTERMART-", "")
+                                        .replace("WM", "")
+                                        .replace("PROD", "")
             ).split())
 
             ET.SubElement(
@@ -2214,15 +2637,15 @@ async def waltermart_xml(uploaded_file):
             ).text = "WALTERMART SUPERMARKET INC."
 
             created_date = transformDateSlashes(
-                getName(first_row, "dateEntry")
+                get_name(first_row, "dateEntry")
             )
 
             delivery_date = transformDateSlashes(
-                getName(first_row, "dateReceipt")
+                get_name(first_row, "dateReceipt")
             )
 
             cancel_date = transformDateSlashes(
-                getName(first_row, "dateCancel")
+                get_name(first_row, "dateCancel")
             )
 
             ET.SubElement(
@@ -2267,7 +2690,7 @@ async def waltermart_xml(uploaded_file):
 
             for xml_row in rows:
 
-                sku = getName(
+                sku = get_name(
                     xml_row,
                     "SKU"
                 ).strip()
@@ -2286,7 +2709,7 @@ async def waltermart_xml(uploaded_file):
                 )
 
                 qty = to_float(
-                    getName(
+                    get_name(
                         xml_row,
                         "buyQuantity"
                     )
@@ -2301,7 +2724,7 @@ async def waltermart_xml(uploaded_file):
                 ET.SubElement(
                     article,
                     "lineNumber"
-                ).text = getName(
+                ).text = get_name(
                     xml_row,
                     "lineNumber"
                 )
@@ -2323,7 +2746,7 @@ async def waltermart_xml(uploaded_file):
                 ET.SubElement(
                     article,
                     "buyQuantity"
-                ).text = getName(
+                ).text = get_name(
                     xml_row,
                     "buyQuantity"
                 )
@@ -2345,9 +2768,18 @@ async def waltermart_xml(uploaded_file):
                 ET.SubElement(
                     article,
                     "selUm"
-                ).text = getName(
+                ).text = get_name(
                     xml_row,
                     "selUm"
+                )
+
+                ET.SubElement(
+                    article,
+                    "Warehouse"
+                ).text = (
+                    "TPF-GLM"
+                    if str(item["platform_item_name"]).upper().startswith("MILKITA")
+                    else "M-GLM"
                 )
 
             ET.SubElement(
@@ -2387,37 +2819,37 @@ async def waltermart_adre_xml(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'title'),
-                getName(row, 'systemdate'),
-                getName(row, 'systemtime'),
-                getName(row, 'vendorName'),
-                getName(row, 'company'),
-                getName(row, 'departmentName'),
-                getName(row, 'poNumber'),
-                getName(row, 'vendorCode'),
-                getName(row, 'location'),
-                getName(row, 'poDepartment'),
-                getName(row, 'poSubDepartment'),
-                getName(row, 'dateEntry'),
-                getName(row, 'typeOfTag'),
-                getName(row, 'OrderType'),
-                getName(row, 'dateReceipt'),
-                getName(row, 'dateCancel'),
-                getName(row, 'totalmsg'),
-                getName(row, 'poCost'),
-                getName(row, 'poRetail'),
-                getName(row, 'discount1'),
-                getName(row, 'discount2'),
-                getName(row, 'note1'),
-                getName(row, 'note2'),
-                getName(row, 'receiverNote1'),
-                getName(row, 'orderedBy'),
-                getName(row, 'approvedBy'),
-                getName(row, 'VerifiedBy'),
-                getName(row, 'Receivedby'),
-                getName(row, 'dateReceived'),
-                getName(row, 'invNo'),
-                getName(row, 'referenceNumber'),
+                get_name(row, 'title'),
+                get_name(row, 'systemdate'),
+                get_name(row, 'systemtime'),
+                get_name(row, 'vendorName'),
+                get_name(row, 'company'),
+                get_name(row, 'departmentName'),
+                get_name(row, 'poNumber'),
+                get_name(row, 'vendorCode'),
+                get_name(row, 'location'),
+                get_name(row, 'poDepartment'),
+                get_name(row, 'poSubDepartment'),
+                get_name(row, 'dateEntry'),
+                get_name(row, 'typeOfTag'),
+                get_name(row, 'OrderType'),
+                get_name(row, 'dateReceipt'),
+                get_name(row, 'dateCancel'),
+                get_name(row, 'totalmsg'),
+                get_name(row, 'poCost'),
+                get_name(row, 'poRetail'),
+                get_name(row, 'discount1'),
+                get_name(row, 'discount2'),
+                get_name(row, 'note1'),
+                get_name(row, 'note2'),
+                get_name(row, 'receiverNote1'),
+                get_name(row, 'orderedBy'),
+                get_name(row, 'approvedBy'),
+                get_name(row, 'VerifiedBy'),
+                get_name(row, 'Receivedby'),
+                get_name(row, 'dateReceived'),
+                get_name(row, 'invNo'),
+                get_name(row, 'referenceNumber'),
             )
             if key not in po_groups:
                 po_groups[key] = []
@@ -2489,29 +2921,29 @@ async def waltermart_adre_xml(selected_file):
 
             for row in rows:
                 article = ET.SubElement(document, 'article')
-                ET.SubElement(article, 'poDepartment').text = getName(row, 'poDepartment')
-                ET.SubElement(article, 'skuClass').text = getName(row, 'skuClass')
-                ET.SubElement(article, 'skuSubClass').text = getName(row, 'skuSubClass')
-                ET.SubElement(article, 'sku').text = getName(row, 'SKU')
-                ET.SubElement(article, 'skuDescription').text = getName(row, 'skuDescription')
-                ET.SubElement(article, 'vendorPartNumber').text = getName(row, 'vendorPartNumber')
-                ET.SubElement(article, 'upc').text = getName(row, 'upc')
-                ET.SubElement(article, 'buyQuantity').text = getName(row, 'buyQuantity')
-                ET.SubElement(article, 'buyCost').text = getName(row, 'buyCost')
-                ET.SubElement(article, 'netBuyCost').text = getName(row, 'netBuyCost')
-                ET.SubElement(article, 'buyUM').text = getName(row, 'buyUM')
-                ET.SubElement(article, 'netCost').text = getName(row, 'netCost')
-                ET.SubElement(article, 'selUm').text = getName(row, 'selUm')
-                ET.SubElement(article, 'extendedCost').text = getName(row, 'extendedCost')
-                ET.SubElement(article, 'detailStyle').text = getName(row, 'detailStyle')
-                ET.SubElement(article, 'styleDescription').text = getName(row, 'styleDescription')
-                ET.SubElement(article, 'status').text = getName(row, 'status')
-                ET.SubElement(article, 'extendedRetail').text = getName(row, 'extendedRetail')
-                ET.SubElement(article, 'locationCode').text = getName(row, 'locationCode')
-                ET.SubElement(article, 'skuDiscount').text = getName(row, 'skuDiscount')
-                ET.SubElement(article, 'vendorDiscount').text = getName(row, 'vendorDiscount')
-                ET.SubElement(article, 'totalPOQuantity').text = getName(row, 'totalPOQuantity')
-                ET.SubElement(article, 'lineNumber').text = getName(row, 'lineNumber')
+                ET.SubElement(article, 'poDepartment').text = get_name(row, 'poDepartment')
+                ET.SubElement(article, 'skuClass').text = get_name(row, 'skuClass')
+                ET.SubElement(article, 'skuSubClass').text = get_name(row, 'skuSubClass')
+                ET.SubElement(article, 'sku').text = get_name(row, 'SKU')
+                ET.SubElement(article, 'skuDescription').text = get_name(row, 'skuDescription')
+                ET.SubElement(article, 'vendorPartNumber').text = get_name(row, 'vendorPartNumber')
+                ET.SubElement(article, 'upc').text = get_name(row, 'upc')
+                ET.SubElement(article, 'buyQuantity').text = get_name(row, 'buyQuantity')
+                ET.SubElement(article, 'buyCost').text = get_name(row, 'buyCost')
+                ET.SubElement(article, 'netBuyCost').text = get_name(row, 'netBuyCost')
+                ET.SubElement(article, 'buyUM').text = get_name(row, 'buyUM')
+                ET.SubElement(article, 'netCost').text = get_name(row, 'netCost')
+                ET.SubElement(article, 'selUm').text = get_name(row, 'selUm')
+                ET.SubElement(article, 'extendedCost').text = get_name(row, 'extendedCost')
+                ET.SubElement(article, 'detailStyle').text = get_name(row, 'detailStyle')
+                ET.SubElement(article, 'styleDescription').text = get_name(row, 'styleDescription')
+                ET.SubElement(article, 'status').text = get_name(row, 'status')
+                ET.SubElement(article, 'extendedRetail').text = get_name(row, 'extendedRetail')
+                ET.SubElement(article, 'locationCode').text = get_name(row, 'locationCode')
+                ET.SubElement(article, 'skuDiscount').text = get_name(row, 'skuDiscount')
+                ET.SubElement(article, 'vendorDiscount').text = get_name(row, 'vendorDiscount')
+                ET.SubElement(article, 'totalPOQuantity').text = get_name(row, 'totalPOQuantity')
+                ET.SubElement(article, 'lineNumber').text = get_name(row, 'lineNumber')
                 ET.SubElement(article, 'poTag').text = ''
                 ET.SubElement(article, 'poTag').text = ''
 
@@ -2554,15 +2986,15 @@ async def xml_file(selected_file):
 
         for row in root.findall('row'):
             key = (
-                getName(row, 'poNumber'),
-                getName(row, 'location'),
-                getName(row, 'company'),
-                getName(row, 'dateEntry'),
-                getName(row, 'dateReceipt'),
-                getName(row, 'poCost'),
-                getName(row, 'title'),
-                getName(row, 'note1'),
-                getName(row, 'vendorName')
+                get_name(row, 'poNumber'),
+                get_name(row, 'location'),
+                get_name(row, 'company'),
+                get_name(row, 'dateEntry'),
+                get_name(row, 'dateReceipt'),
+                get_name(row, 'poCost'),
+                get_name(row, 'title'),
+                get_name(row, 'note1'),
+                get_name(row, 'vendorName')
             )
             if key not in po_groups:
                 po_groups[key] = []
@@ -2583,19 +3015,19 @@ async def xml_file(selected_file):
             ET.SubElement(header, 'poCost').text = poCost
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            ET.SubElement(importantNotification, 'Remarks').text = getName(row, 'note1')
+            ET.SubElement(importantNotification, 'Remarks').text = get_name(row, 'note1')
 
             # Body
             body = ET.SubElement(document, 'body')
 
             for row in rows:
                 article = ET.SubElement(body, 'article')
-                ET.SubElement(article, 'lineNumber').text = getName(row, 'lineNumber')
-                ET.SubElement(article, 'SKU').text = getName(row, 'SKU')
-                ET.SubElement(article, 'skuDescription').text = getName(row, 'skuDescription')
-                ET.SubElement(article, 'buyQuantity').text = getName(row, 'buyQuantity')
-                ET.SubElement(article, 'buyCost').text = getName(row, 'buyCost')
-                ET.SubElement(article, 'selUm').text = getName(row, 'selUm')
+                ET.SubElement(article, 'lineNumber').text = get_name(row, 'lineNumber')
+                ET.SubElement(article, 'SKU').text = get_name(row, 'SKU')
+                ET.SubElement(article, 'skuDescription').text = get_name(row, 'skuDescription')
+                ET.SubElement(article, 'buyQuantity').text = get_name(row, 'buyQuantity')
+                ET.SubElement(article, 'buyCost').text = get_name(row, 'buyCost')
+                ET.SubElement(article, 'selUm').text = get_name(row, 'selUm')
 
         xml_bytes = BytesIO()
         output_file = f"{selected_file.filename}_converted.xml"

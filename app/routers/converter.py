@@ -1,18 +1,22 @@
 import io
 import zipfile
-from typing import List
+from typing import List, Optional
 
-from fastapi import APIRouter, UploadFile, File, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Form, HTTPException, Depends, FastAPI, Query
 from fastapi.responses import Response
-from fastapi import FastAPI, Query
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
+from sqlalchemy.exc import OperationalError
+from sqlalchemy.orm import Session
 
 from app.utils.index import response
+from app.database import get_db
+from app.models.models import SupermarketMapping
 from converter.converter import xml_file, alfamart_xml, super8_xml, ultramega_xml, puregold_v4_xml, puregold_v1_xml, \
     ever_xml, shopee_to_xml, lazada_to_xml, tiktok_excel_to_xml, suy_sing_to_xml, sm_v2_xml, waltermart_xml, \
-    alfamart_v2_xml, sm_grn, sm_v1_xml, waltermart_adre_xml, sm_v1_sap_xml
+    alfamart_v2_xml, sm_grn, sm_v1_xml, waltermart_adre_xml, sm_v1_sap_xml, sm_v1_sap_multi_site_consolidation_xml, \
+    sm_v2_backtrack_xml
 
 app = FastAPI()
 converter_router = APIRouter()
@@ -78,8 +82,12 @@ async def upload_file(
                 status, message, content = await sm_v1_xml(file)
             elif platform == "sm_v2":
                 status, message, content = await sm_v2_xml(file)
+            elif platform == "sm_v2_backtrack":
+                status, message, content = await sm_v2_backtrack_xml(file)
             elif platform == "sm_v1_sap_xml":
                 status, message, content = await sm_v1_sap_xml(file)
+            elif platform == "sm_v1_sap_multi_site_consolidation_xml":
+                status, message, content = await sm_v1_sap_multi_site_consolidation_xml(file)
             elif platform == "waltermart":
                 status, message, content = await waltermart_xml(file)
             elif platform == "other_xml":
@@ -127,6 +135,30 @@ async def upload_file(
     except Exception as e:
         print(f"{e}")
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@converter_router.get("/supermarket")
+def get_supermarket(market: Optional[str] = Query(''), db: Session = Depends(get_db)):
+    try:
+        supermarket_mapping = tuple()
+
+        if not market:
+            supermarket_mapping = (
+                db.query(SupermarketMapping)
+                .all()
+            )
+        else:
+            supermarket_mapping = (
+                db.query(SupermarketMapping)
+                .filter(SupermarketMapping.market == market.upper())
+                .all()
+            )
+
+        return supermarket_mapping
+
+    except OperationalError:
+        raise HTTPException(status_code=500, detail="Database is unreachable")
+
 
 # ok
 @converter_router.post("/converter/sm")

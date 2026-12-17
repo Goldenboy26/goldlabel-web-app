@@ -1,4 +1,3 @@
-from backup.converter.customers_map import SUY_SING_STORES
 
 SHOPEE_PRODUCTS = {
     "Delicious Special Carbonara Fettuccine Linguine 900g": "DCFL9G-I",
@@ -101,10 +100,41 @@ SHOPEE_PRODUCTS = {
     "DELICIOUS Plate 8 inches": "DP8",  # Just in case na kailanganin
     "DELICIOUS Plate 8 inches - Pink + Delicious Spoon and Fork Collectibles": "DP8-P+DSFC(E)",
     "DELICIOUS Plate 8 inches - Blue + Delicious Spoon and Fork Collectibles": "DP8-B+DSFC(E)",
-    "DELICIOUS Plate 8 inches - Green + Delicious Spoon and Fork Collectibles": "DP8-G+DSFC(E)"
+    "DELICIOUS Plate 8 inches - Green + Delicious Spoon and Fork Collectibles": "DP8-G+DSFC(E)",
+    "Doreen Sweetened Condensed Creamer 1kg + DOREEN Eco Bag" : "DCON1K-I+DCON-EB(E)",
+    "DELICIOUS Misua 100 g x 10 pcs x 2": "DMS100",
+    "MILKITA Candy Assorted Bag 30 x 30": "MCA30",
+    "MILKITA Candy Assorted Refill 8 x 125": "MCAR",
+    "MILKITA Candy Chocolate Bag 30 x 30": "MCC30",
+    "MILKITA Candy Milk Bag 30 x 30": "MCM30",
+    "MILKITA Candy Melon Bag 30 x 30": "MCME30",
+    "MILKITA Candy Strawberry Bag 30 x 30": "MCS30",
+    "MILKITA Candy ChMeMiSt Jar 6 x 200": "MCCJ",
+    "MILKITA Lollipop Assorted Bag": "MLA",
+    "MILKITA Lollipop Chocolate Hanger 12 x 10": "MLCH",
+    "MILKITA Lollipop Mango Hanger 12 x 10": "MLMAH",
+    "MILKITA Lollipop Melon Hanger 12 x 10": "MLMEH",
+    "MILKITA Lollipop Strawberry Hanger 12 x 10": "MLSH",
+    "MILKITA Lollipop ChMeSt Jar 6 x 50": "MLCJ",
+    "MILKITA Lollipop ChMeSt Refill 6 x 50" :"MLCR",
+    "SUPER ZUPER Candy Bag 20 x 40": "SZC",
+    "Doreen Sweetened Condensed Creamer 390g + DOREEN Eco Bag": "DCON-I+DCON-EB(E)",
+    "DELICIOUS Lasagna 250 g+ Delicious Macaroni 150g - Ridge Jumbo": "DL250G-I+DMC150G-RJ(2-E)",
+    "Delicious Special Macaroni 200 g + Delicious Macaroni 150g - Ridge Jumbo": "DMC2G-RB-I+DMC150G-RJ(2-E)",
+    "DELICIOUS Misua Straight 50 g x 20": "DMS50G",
+    "DELICIOUS Odong 50 g x 20" : "DOD50G",
+    "Delicious Special Macaroni 400g + Delicious Macaroni 150g - Ridge Jumbo": "DMC4G-RB-I+DMC150G-RJ(2-E)",
+    "Delicious Special Macaroni 1kg + Delicious Macaroni 150g - Ridge Jumbo": "DMC1K-RB-I+DMC150G-RJ(2-E)",
+    "Delicious Special Spaghetti 400g + Delicious Macaroni 150g - Ridge Jumbo": "DSP4G (BX)-I+DMC150G-RJ(2-E)",
+    "Delicious Special Spaghetti 800g + Delicious Macaroni 150g - Ridge Jumbo": "DSP8G (BX)-I+DMC150G-RJ(2-E)",
+    "DELICIOUS Special Spaghetti 350g & Delicious Spaghetti Sauce Pinoy Style 500g + Delicious Macaroni 150g - Ridge Jumbo" : "DSP350G-WDSSPS5G-I+DMC150G-RJ(2-E)",
+    "Delicious Special Spaghetti 700g & Delicious Spaghetti Sauce Sweet Cheesy 800g + Delicious Macaroni 150g - Ridge Jumbo": "DSP7G-WDSSSC8G-I+DMC150G-RJ(2-E)",
+    "Delicious Special Carbonara Fettuccine Linguine 900g + Delicious Macaroni 150g - Ridge Jumbo": "DCFL9G-I+DMC150G-RJ(2-E)"
 }
 
 LAZADA_PRODUCTS = {
+    "DELICIOUS Misua 100 g x 10 pcs x 2": "DMS100",
+    "Delicious Special Carbonara Fettuccine Linguine 900g + Delicious Macaroni 150g - Ridge Jumbo": "DCFL9G-I+DMC150G-RJ(2-E)",
     "Delicious Special Carbonara Fettuccine Linguine 900g": "DCFL9G-I",
     "Delicious Special Egg Noodles 200g": "DEN2G-I",
     "Delicious Special Macaroni 1 kg": "DMC1K-I",
@@ -215,7 +245,32 @@ LAZADA_PRODUCTS = {
     "DELICIOUS Plate 8 inches": "DP8", # Just in case na kailanganin
     "DELICIOUS Plate 8 inches - Pink + Delicious Spoon and Fork Collectibles": "DP8-P+DSFC(E)",
     "DELICIOUS Plate 8 inches - Blue + Delicious Spoon and Fork Collectibles": "DP8-B+DSFC(E)",
-    "DELICIOUS Plate 8 inches - Green + Delicious Spoon and Fork Collectibles": "DP8-G+DSFC(E)"
+    "DELICIOUS Plate 8 inches - Green + Delicious Spoon and Fork Collectibles": "DP8-G+DSFC(E)",
+    "Delicious Special Macaroni 200 g + Delicious Macaroni 150g - Ridge Jumbo": "DMC2G-RB-I+DMC150G-RJ(2-E)",
+    "Delicious Special Spaghetti 700g & Delicious Spaghetti Sauce Sweet Cheesy 800g + Delicious Macaroni 150g - Ridge Jumbo": "DSP7G-WDSSSC8G-I+DMC150G-RJ(2-E)",
+    "Delicious Special Macaroni 1kg + Delicious Macaroni 150g - Ridge Jumbo": "DMC1K-RB-I+DMC150G-RJ(2-E)",
+    "Delicious Special Misua 100 g": "DMS100-I",
+    "MILKITA Candy Assorted Bag 30 x 30": "MCA30",
+    "MILKITA Candy Assorted Refill 8 x 125": "MCAR",
+    "MILKITA Candy Chocolate Bag 30 x 30": "MCC30",
+    "MILKITA Candy Milk Bag 30 x 30": "MCM30",
+    "MILKITA Candy Melon Bag 30 x 30": "MCME30",
+    "MILKITA Candy Strawberry Bag 30 x 30": "MCS30",
+    "MILKITA Candy ChMeMiSt Jar 6 x 200": "MCCJ",
+    "MILKITA Lollipop Assorted Bag": "MLA",
+    "MILKITA Lollipop Chocolate Hanger 12 x 10": "MLCH",
+    "MILKITA Lollipop Mango Hanger 12 x 10": "MLMAH",
+    "MILKITA Lollipop Melon Hanger 12 x 10": "MLMEH",
+    "MILKITA Lollipop Strawberry Hanger 12 x 10": "MLSH",
+    "MILKITA Lollipop ChMeSt Jar 6 x 50": "MLCJ",
+    "MILKITA Lollipop ChMeSt Refill 6 x 50" :"MLCR",
+    "SUPER ZUPER Candy Bag 20 x 40": "SZC",
+    "Doreen Sweetened Condensed Creamer 390g + DOREEN Eco Bag": "DCON-I+DCON-EB(E)",
+    "Delicious Special Spaghetti 800g + Delicious Macaroni 150g - Ridge Jumbo": "DSP8G (BX)-I+DMC150G-RJ(2-E)",
+    "Delicious Special Carbonara Fettuccine Linguine 900g + Delicious Macaroni 150g - Ridge Jumbo": "DCFL9G-I+DMC150G-RJ(2-E)",
+    "Delicious Special Macaroni 400g + Delicious Macaroni 150g - Ridge Jumbo": "DMC4G-RB-I+DMC150G-RJ(2-E)",
+    "Delicious Special Spaghetti 400g + Delicious Macaroni 150g - Ridge Jumbo": "DSP4G (BX)-I+DMC150G-RJ(2-E)",
+    "DELICIOUS Special Spaghetti 350g & Delicious Spaghetti Sauce Pinoy Style 500g + Delicious Macaroni 150g - Ridge Jumbo" : "DSP350G-WDSSPS5G-I+DMC150G-RJ(2-E)",
 }
 
 TIKTOK_PRODUCTS = LAZADA_PRODUCTS
@@ -225,7 +280,22 @@ EVER_SKU = {
     'DPC5G-I' : 'DELICIOUS Pancit Canton 500 G X 5',
     'DMS2G(BX)': 'DELICIOUS Misua 200 G X 24',
     'DCON-I' : 'Doreen Sweetened Condensed Creamer 390 g',
-    'DCON1K-CB': 'Doreen Sweetened Condensed Creamer 1kg'
+    'DCON1K-CB': 'Doreen Sweetened Condensed Creamer 1kg',
+    'MCM30': 'MILKITA Candy Milk Bag 30 x 30',
+    'MCC30': 'MILKITA Candy Chocolate Bag 30 x 30',
+    'MCS30': 'MILKITA Candy Strawberry Bag 30 x 30',
+    'MCME30': 'MILKITA Candy Melon Bag 30 x 30',
+    'MCA30': 'MILKITA Candy Assorted Bag 30 x 30',
+    'MLCH': 'MILKITA Lollipop Chocolate Hanger 12 x 10',
+    'MLSH': 'MILKITA Lollipop Strawberry Hanger 12 x 10',
+    'MLMEH': 'MILKITA Lollipop Melon Hanger 12 x 10',
+    'MLMAH': 'MILKITA Lollipop Mango Hanger 12 x 10',
+    'MLA': 'MILKITA Lollipop Assorted Bag',
+    'MLCJ': 'MILKITA Lollipop ChMeSt Jar 6 x 50',
+    'MCCJ': 'MILKITA Candy ChMeMiSt Jar 6 x 200',
+    'MLCR': 'MILKITA Lollipop ChMeSt Refill 6 x 50',
+    'MCAR': 'MILKITA Candy Assorted Refill 8 x 125',
+    'SZC': 'SUPER ZUPER Candy Bag 20 x 40'
 }
 
 SUY_SING_PRODUCTS = {

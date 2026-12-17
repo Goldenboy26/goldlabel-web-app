@@ -1,3 +1,30 @@
+from fastapi import HTTPException
+from sqlalchemy.exc import OperationalError
+
+from app.database import SessionLocal
+from app.models.models import SupermarketMapping
+from converter.clasess.ever_plus_class import EverPlus
+from converter.clasess.sm_class import SM
+from converter.clasess.super8_class import Super8
+from converter.clasess.suysing_class import SuySing
+from converter.clasess.ultramega import Ultramega
+
+
+def get_supermarket_rows(market: str):
+    try:
+        with SessionLocal() as db:
+            return (
+                db.query(SupermarketMapping)
+                .filter(SupermarketMapping.is_active == True)
+                .filter(SupermarketMapping.market == market.upper())
+                .order_by(SupermarketMapping.updated_at.desc())
+                .all()
+            )
+    except OperationalError:
+        raise HTTPException(status_code=500, detail="Database is unreachable")
+
+SUPER_8 = Super8.get_super8_stores(get_supermarket_rows("SUPER8"))
+
 SUPER_8 = {
     'AXIS': {
         'cardcode': 'C14-10752',
@@ -15,75 +42,80 @@ SUPER_8 = {
         'address': '135 CALLE MALUSAC, BRGY. SAN PABLO , MALOLOS, BULACAN 3000',
     }
 }
+EVER_PLUS_STORES = EverPlus.get_ever_stores(get_supermarket_rows("EVER"))
 
-EVER_PLUS_STORES = {
-    "C11-08358": "EVER COMMONWEALTH CENTER, INC. - COMMONWEALTH",
-    "C17-22864": "EVER PLUS SUPERSTORE , INC. - BAESA",
-    "C22-01547": "EVER PLUS SUPERSTORE INC - BAGBAG",
-    "C25-02476": "EVER PLUS SUPERSTORE INC. - CATMON",
-    "C23-01905": "EVER PLUS SUPERSTORE INC. - GAGALANGIN",
-    "C23-01904": "EVER PLUS SUPERSTORE INC. - MUZON",
-    "C18-23101": "EVER PLUS SUPERSTORE, INC. - ARLEGUI",
-    "C22-01197": "EVER PLUS SUPERSTORE, INC. - BAGONG SILANG",
-    "C19-00255": "EVER PLUS SUPERSTORE, INC. - BAGUMBAYAN",
-    "C19-00278": "EVER PLUS SUPERSTORE, INC. - BAGUMBONG",
-    "C22-01198": "EVER PLUS SUPERSTORE, INC. - DALANDANAN",
-    "C14-10353": "EVER PLUS SUPERSTORE, INC. - FOREST HILL",
-    "C15-10980": "EVER PLUS SUPERSTORE, INC. - MAYPAJO",
-    "C21-00875": "EVER PLUS SUPERSTORE, INC. - MAYSAN",
-    "C24-02002": "EVER PLUS SUPERSTORE, INC. - METRO PLAZA",
-    "C21-00848": "EVER PLUS SUPERSTORE, INC. - MORNING BREEZE",
-    "C15-11074": "EVER PLUS SUPERSTORE, INC. - PENAFRANCIA",
-    "C19-00259": "EVER PLUS SUPERSTORE, INC. - PINAGBUHATAN",
-    "C17-22874": "EVER PLUS SUPERSTORE, INC. - RETIRO",
-    "C15-11223": "EVER PLUS SUPERSTORE, INC. - SAUYO",
-    "C16-12513": "EVER PLUS SUPERSTORE, INC. - TALIPAPA",
-    "C14-10181": "EVER PLUS SUPERSTORE, INC. - TRECE MARTIRES",
-    "C16-12288": "EVER PLUS SUPERSTORE, INC. - VICAS",
-    "C19-00257": "EVER PLUS SUPERSTORE, INC. - YUSECO",
-    "C19-00258": "EVER PLUS SUPERSTORE, INC. - ZAPOTE",
-    "C13-09812": "EVER PLUS SUPERSTORE, INC. - 10TH AVE.",
-    "C14-10868": "EVER PLUS SUPERSTORE, INC.- 4TH ESTATE",
-    "C12-09108": "EVER PLUS SUPERSTORE, INC. -CAINTA",
-    "C16-11757": "EVER PLUS SUPERSTORE, INC.- CAVITE",
-    "C12-09105": "EVER PLUS SUPERSTORE, INC. - GEN. T DE LEON",
-    "C11-08360": "EVER PLUS SUPERSTORE, INC. - KAYBIGA",
-    "C13-09866": "EVER PLUS SUPERSTORE, INC.- LANGARAY",
-    "C16-12223": "EVER PLUS SUPERSTORE, INC.- MALIGAYA",
-    "C12-09102": "EVER PLUS SUPERSTORE, INC. - MARULAS",
-    "C11-08356": "EVER PLUS SUPERSTORE, INC. - MASANGKAY",
-    "C12-09104": "EVER PLUS SUPERSTORE, INC. - NAVOTAS",
-    "C12-09107": "EVER PLUS SUPERSTORE, INC. - PACO",
-    "C12-09109": "EVER PLUS SUPERSTORE, INC. - PANDACAN",
-    "C12-09101": "EVER PLUS SUPERSTORE, INC. - PANGHULO",
-    "C11-08355": "EVER PLUS SUPERSTORE, INC. - PARANG",
-    "C13-09817": "EVER PLUS SUPERSTORE, INC. - PATEROS",
-    "C14-10849": "EVER PLUS SUPERSTORE, INC. - POLO",
-    "C13-09863": "EVER PLUS SUPERSTORE, INC. -QUIRINO",
-    "C13-09394": "EVER PLUS SUPERSTORE, INC. - SAN MATEO",
-    "C12-09106": "EVER PLUS SUPERSTORE, INC. - SAPANG PALAY",
-    "C11-08363": "EVER PLUS SUPERSTORE, INC. - SUCAT",
-    "C13-09452": "EVER PLUS SUPERSTORE, INC. - TONDO",
-    "C11-08359": "EVER PLUS SUPERSTORE, INC. - TRABAJO",
-    "C13-09621": "EVER PLUS SUPERSTORE, INC. - 11TH AVE",
-    "C13-09618": "EVER PLUS SUPERSTORE, INC. - BANGKAL",
-    "C13-09623": "EVER PLUS SUPERSTORE, INC. - CONCEPCION",
-    "C13-09624": "EVER PLUS SUPERSTORE, INC. - HERMOSA",
-    "C13-09620": "EVER PLUS SUPERSTORE, INC. - PALIPARAN",
-    "C13-09622": "EVER PLUS SUPERSTORE, INC. - PEARL DRIVE",
-    "C13-09619": "EVER PLUS SUPERSTORE, INC. - ROCES",
-    "C13-09625": "EVER PLUS SUPERSTORE, INC. - SANTOLAN"
-}
+# EVER_PLUS_STORES = {
+#     "C11-08358": "EVER COMMONWEALTH CENTER, INC. - COMMONWEALTH",
+#     "C17-22864": "EVER PLUS SUPERSTORE , INC. - BAESA",
+#     "C22-01547": "EVER PLUS SUPERSTORE INC - BAGBAG",
+#     "C25-02476": "EVER PLUS SUPERSTORE INC. - CATMON",
+#     "C23-01905": "EVER PLUS SUPERSTORE INC. - GAGALANGIN",
+#     "C23-01904": "EVER PLUS SUPERSTORE INC. - MUZON",
+#     "C18-23101": "EVER PLUS SUPERSTORE, INC. - ARLEGUI",
+#     "C22-01197": "EVER PLUS SUPERSTORE, INC. - BAGONG SILANG",
+#     "C19-00255": "EVER PLUS SUPERSTORE, INC. - BAGUMBAYAN",
+#     "C19-00278": "EVER PLUS SUPERSTORE, INC. - BAGUMBONG",
+#     "C22-01198": "EVER PLUS SUPERSTORE, INC. - DALANDANAN",
+#     "C14-10353": "EVER PLUS SUPERSTORE, INC. - FOREST HILL",
+#     "C15-10980": "EVER PLUS SUPERSTORE, INC. - MAYPAJO",
+#     "C21-00875": "EVER PLUS SUPERSTORE, INC. - MAYSAN",
+#     "C24-02002": "EVER PLUS SUPERSTORE, INC. - METRO PLAZA",
+#     "C21-00848": "EVER PLUS SUPERSTORE, INC. - MORNING BREEZE",
+#     "C15-11074": "EVER PLUS SUPERSTORE, INC. - PENAFRANCIA",
+#     "C19-00259": "EVER PLUS SUPERSTORE, INC. - PINAGBUHATAN",
+#     "C17-22874": "EVER PLUS SUPERSTORE, INC. - RETIRO",
+#     "C15-11223": "EVER PLUS SUPERSTORE, INC. - SAUYO",
+#     "C16-12513": "EVER PLUS SUPERSTORE, INC. - TALIPAPA",
+#     "C14-10181": "EVER PLUS SUPERSTORE, INC. - TRECE MARTIRES",
+#     "C16-12288": "EVER PLUS SUPERSTORE, INC. - VICAS",
+#     "C19-00257": "EVER PLUS SUPERSTORE, INC. - YUSECO",
+#     "C19-00258": "EVER PLUS SUPERSTORE, INC. - ZAPOTE",
+#     "C13-09812": "EVER PLUS SUPERSTORE, INC. - 10TH AVE.",
+#     "C14-10868": "EVER PLUS SUPERSTORE, INC.- 4TH ESTATE",
+#     "C12-09108": "EVER PLUS SUPERSTORE, INC. -CAINTA",
+#     "C16-11757": "EVER PLUS SUPERSTORE, INC.- CAVITE",
+#     "C12-09105": "EVER PLUS SUPERSTORE, INC. - GEN. T DE LEON",
+#     "C11-08360": "EVER PLUS SUPERSTORE, INC. - KAYBIGA",
+#     "C13-09866": "EVER PLUS SUPERSTORE, INC.- LANGARAY",
+#     "C16-12223": "EVER PLUS SUPERSTORE, INC.- MALIGAYA",
+#     "C12-09102": "EVER PLUS SUPERSTORE, INC. - MARULAS",
+#     "C11-08356": "EVER PLUS SUPERSTORE, INC. - MASANGKAY",
+#     "C12-09104": "EVER PLUS SUPERSTORE, INC. - NAVOTAS",
+#     "C12-09107": "EVER PLUS SUPERSTORE, INC. - PACO",
+#     "C12-09109": "EVER PLUS SUPERSTORE, INC. - PANDACAN",
+#     "C12-09101": "EVER PLUS SUPERSTORE, INC. - PANGHULO",
+#     "C11-08355": "EVER PLUS SUPERSTORE, INC. - PARANG",
+#     "C13-09817": "EVER PLUS SUPERSTORE, INC. - PATEROS",
+#     "C14-10849": "EVER PLUS SUPERSTORE, INC. - POLO",
+#     "C13-09863": "EVER PLUS SUPERSTORE, INC. -QUIRINO",
+#     "C13-09394": "EVER PLUS SUPERSTORE, INC. - SAN MATEO",
+#     "C12-09106": "EVER PLUS SUPERSTORE, INC. - SAPANG PALAY",
+#     "C11-08363": "EVER PLUS SUPERSTORE, INC. - SUCAT",
+#     "C13-09452": "EVER PLUS SUPERSTORE, INC. - TONDO",
+#     "C11-08359": "EVER PLUS SUPERSTORE, INC. - TRABAJO",
+#     "C13-09621": "EVER PLUS SUPERSTORE, INC. - 11TH AVE",
+#     "C13-09618": "EVER PLUS SUPERSTORE, INC. - BANGKAL",
+#     "C13-09623": "EVER PLUS SUPERSTORE, INC. - CONCEPCION",
+#     "C13-09624": "EVER PLUS SUPERSTORE, INC. - HERMOSA",
+#     "C13-09620": "EVER PLUS SUPERSTORE, INC. - PALIPARAN",
+#     "C13-09622": "EVER PLUS SUPERSTORE, INC. - PEARL DRIVE",
+#     "C13-09619": "EVER PLUS SUPERSTORE, INC. - ROCES",
+#     "C13-09625": "EVER PLUS SUPERSTORE, INC. - SANTOLAN"
+# }
 
-SUY_SING_STORES = {
-    'cardcode': 'C14-10364',
-    'cardname': 'SUY SING COMMERCIAL CORP.',
-    'BINONDO': 'SUY SING COMMERCIAL CORP. - BINONDO',
-    'MEYCAUAYAN': 'SUY SING COMMERCIAL CORP. - MEYCAUAYAN',
-    'PANGASINAN': 'SUY SING COMMERCIAL CORP. - PANGASINAN',
-    'PARANAQUE': 'SUY SING COMMERCIAL CORP. - PARAÑAQUE',
-    'TAGUIG': 'SUY SING COMMERCIAL CORP. - TAGUIG'
-}
+SUY_SING_STORES = SuySing.get_suysing_stores(get_supermarket_rows("SYSNG"))
+
+# SUY_SING_STORES = {
+#     'cardcode': 'C14-10364',
+#     'cardname': 'SUY SING COMMERCIAL CORP.',
+#     'BINONDO': 'SUY SING COMMERCIAL CORP. - BINONDO',
+#     'MEYCAUAYAN': 'SUY SING COMMERCIAL CORP. - MEYCAUAYAN',
+#     'PANGASINAN': 'SUY SING COMMERCIAL CORP. - PANGASINAN',
+#     'PARANAQUE': 'SUY SING COMMERCIAL CORP. - PARAÑAQUE',
+#     'TAGUIG': 'SUY SING COMMERCIAL CORP. - TAGUIG'
+# }
+
+SM_STORES = SM.get_sm_stores(rows=get_supermarket_rows("SM"))
 
 SM_STORES = {
     "PSI FREE CHOICE MART": {
@@ -164,6 +196,12 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
+    "SMCo CHERRY SUMULONG": {
+        "CardCode": "C16-12280",
+        "CardName": "SANFORD MARKETING CORPORATION",
+        "Warehouse": "MGM PASIG",
+        "ItemWarehouse": "WHDMP"
+    },
     "SMCo APALIT": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
@@ -212,6 +250,7 @@ SM_STORES = {
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
+
     "SMCo BAGBAGUIN CALOOCAN": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
@@ -272,7 +311,7 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
-    "SMCo BIÑAN": {
+    "SMCo BINAN": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
@@ -295,6 +334,12 @@ SM_STORES = {
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM TARLAC",
         "ItemWarehouse": "WHDMT"
+    },
+    "SMCO DECA ORTIGAS": {
+        "CardCode": "C16-12280",
+        "CardName": "SANFORD MARKETING CORPORATION",
+        "Warehouse": "MGM PASIG",
+        "ItemWarehouse": "WHDMP"
     },
     "SMCo CABIAO NUEVA ECIJA": {
         "CardCode": "C16-12280",
@@ -320,7 +365,7 @@ SM_STORES = {
         "Warehouse": "MGM TARLAC",
         "ItemWarehouse": "WHDMT"
     },
-    "SMCo CAMAMBUGAN DAET CAMARINES NORT": {
+    "SMCo CAMAMBUGAN DAET CAMARINES NORTE": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
@@ -416,7 +461,7 @@ SM_STORES = {
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
-    "SMCO PARKWAY GENERAL TRIAS": {
+    "SMCo THE PARKWAY GENERAL TRIAS CAVITE": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
@@ -500,7 +545,7 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
-    "SMCo VICTORY MALL GUAGUA": {
+    "SMCO VICTORY MALL GUAGUA": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM VALENZUELA",
@@ -620,7 +665,7 @@ SM_STORES = {
         "Warehouse": "MGM TARLAC",
         "ItemWarehouse": "WHDMT"
     },
-    "SMCo M ALVAREZ LAS PIÑAS": {
+    "SMCo M. ALVAREZ LAS PINAS": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM PASIG",
@@ -680,7 +725,7 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
-    "SMCo MPLACE SOUTH TRIANGLE RESIDENC": {
+    "SMCo MPLACE SOUTH TRIANGLE RESIDENCE": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM PASIG",
@@ -1100,7 +1145,7 @@ SM_STORES = {
         "Warehouse": "MGM VALENZUELA",
         "ItemWarehouse": "WHDMV"
     },
-    "SMCo UNITOP MALL DASMARIÑAS CAVITE": {
+    "SMCo UNITOP MALL DASMARINAS CAVITE": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
@@ -1118,7 +1163,7 @@ SM_STORES = {
         "Warehouse": "MGM VALENZUELA",
         "ItemWarehouse": "WHDMV"
     },
-    "SMCo VISTA MALL STA MARIA": {
+    "SMCO VISTA MALL STA MARIA": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM VALENZUELA",
@@ -1148,7 +1193,7 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
-    "SMCo YSPACIO CREATIVE PARK GREENGAT": {
+    "SMCo YSPACIO CREATIVE PARK GREENGATE": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
@@ -1229,8 +1274,8 @@ SM_STORES = {
     "SSM DC SUCAT": {
         "CardCode": "C16-12278",
         "CardName": "SUPER SHOPPING MARKET INC.",
-        "Warehouse": "DC ASINAN",
-        "ItemWarehouse": "M-GLM"
+        "Warehouse": "MGM PASIG",
+        "ItemWarehouse": "WHDMP"
     },
     "SSM DECA MALL": {
         "CardCode": "C16-12278",
@@ -1271,8 +1316,8 @@ SM_STORES = {
     "SSM IMUS": {
         "CardCode": "C16-12278",
         "CardName": "SUPER SHOPPING MARKET INC.",
-        "Warehouse": "MGM PASIG",
-        "ItemWarehouse": "WHDMP"
+        "Warehouse": "MGM CAVITE",
+        "ItemWarehouse": "WHDMC"
     },
     "SSM JAZZ RESIDENCES": {
         "CardCode": "C16-12278",
@@ -1280,7 +1325,7 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
-    "SSM LA FUERZA": {
+    "SSM THE VILLAGE SQUARE": {
         "CardCode": "C16-12278",
         "CardName": "SUPER SHOPPING MARKET INC.",
         "Warehouse": "MGM PASIG",
@@ -1292,7 +1337,7 @@ SM_STORES = {
         "Warehouse": "MGM PASIG",
         "ItemWarehouse": "WHDMP"
     },
-    "SSM LAS PIÑAS": {
+    "SSM LAS PINAS": {
         "CardCode": "C16-12278",
         "CardName": "SUPER SHOPPING MARKET INC.",
         "Warehouse": "MGM PASIG",
@@ -1472,11 +1517,11 @@ SM_STORES = {
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
-    "SSM CONGRESSIONAL": {
+    "SSM  CONGRESSIONAL": {
         "CardCode": "C16-12278",
         "CardName": "SUPER SHOPPING MARKET INC.",
-        "Warehouse": "MGM VALENZUELA",
-        "ItemWarehouse": "WHDMV"
+        "Warehouse": "MGM PASIG",
+        "ItemWarehouse": "WHDMP"
     },
     "SVI AURA PREMIER": {
         "CardCode": "C16-12279",
@@ -1508,7 +1553,7 @@ SM_STORES = {
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
-    "SVI BF PARAÑAQUE": {
+    "SVI BF PARANAQUE": {
         "CardCode": "C16-12279",
         "CardName": "SUPERVALUE INC.",
         "Warehouse": "MGM PASIG",
@@ -1565,10 +1610,10 @@ SM_STORES = {
     "SVI DC-ASINAN": {
         "CardCode": "C16-12279",
         "CardName": "SUPERVALUE INC.",
-        "Warehouse": "DC ASINAN",
-        "ItemWarehouse": "M-GLM"
+        "Warehouse": "MGM PASIG",
+        "ItemWarehouse": "WHDMP"
     },
-    "SVI DASMARIÑAS": {
+    "SVI DASMARINAS": {
         "CardCode": "C16-12279",
         "CardName": "SUPERVALUE INC.",
         "Warehouse": "MGM CAVITE",
@@ -1663,6 +1708,12 @@ SM_STORES = {
         "CardName": "SUPERVALUE INC.",
         "Warehouse": "MGM VALENZUELA",
         "ItemWarehouse": "WHDMV"
+    },
+    "SVI NUVALI": {
+        "CardCode": "C16-12279",
+        "CardName": "SUPERVALUE INC.",
+        "Warehouse": "MGM CAVITE",
+        "ItemWarehouse": "WHDMC"
     },
     "SVI NOVALICHES": {
         "CardCode": "C16-12279",
@@ -1820,7 +1871,7 @@ SM_STORES = {
         "Warehouse": "MGM TARLAC",
         "ItemWarehouse": "WHDMT"
     },
-    "SMCo STARPLAZA AGRO MUNTINLUPA": {
+    "SMCO STARPLAZA AGRO MUNTINLUPA": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
@@ -1832,13 +1883,13 @@ SM_STORES = {
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
-    "SMCo CATANAUAN QUEZON": {
+    "SMCO CATANAUAN QUEZON": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
-    "SMCo LAKEFRONT BOARDWALK MUNTINLUPA": {
+    "SMCO LAKEFRONT BOARDWALK MUNTINLUPA": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM PASIG",
@@ -1850,19 +1901,33 @@ SM_STORES = {
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
     },
-    "SMCo TELABASTAGAN": {
+    "SMCO TELABASTAGAN": {
         "CardCode": "C16-12280",
         "CardName": "SANFORD MARKETING CORPORATION",
         "Warehouse": "MGM VALENZUELA",
         "ItemWarehouse": "WHDMV"
     },
-    "SSM VISTA MALL NAGA" : {
+    "SSM VISTAMALL NAGA" : {
         "CardCode": "C16-12278",
         "CardName": "SUPER SHOPPING MARKET INC.",
         "Warehouse": "MGM CAVITE",
         "ItemWarehouse": "WHDMC"
+    },
+    "SMCO UNITOP TUGUEGARAO": {
+        "CardCode": "C16-12280",
+        "CardName": "SANFORD MARKETING CORPORATION",
+        "Warehouse": "MGM TARLAC",
+        "ItemWarehouse": "WHDMT"
+    },
+    "SMCo MAGIC MALL URDANETA": {
+        "CardCode": "C16-12280",
+        "CardName": "SANFORD MARKETING CORPORATION",
+        "Warehouse": "MGM TARLAC",
+        "ItemWarehouse": "WHDMT"
     }
 }
+
+
 
 WALTERMART_STORES = {
   "C19-00234": "WALTERMART SUPERMARKET INC."
@@ -1924,227 +1989,231 @@ WALTERMART_STORES = {
   # "C24-02332": "WALTERMART SUPERMARKET, INC. - NAIC"
 }
 
-ULTRAMEGA_STORES = {
-    "BALAGTAS Warehouse": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BALAGTAS",
-    },
-    "BALIUAG Warehouse": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BALIUAG",
-    },
-    "DASMARIÑAS Warehouse": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - DASMARIÑAS",
-    },
-    "MUNTINLUPA Warehouse": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
-    },
-    "Ultra Mega ALFONSO Supermarket": {
-        "CardCode": "C13-09506",
-         "CardName": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
-    },
-    "Ultra Mega ANTIPOLO NEW Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - ANTIPOLO",
-    },
-    "Ultra Mega ANTIPOLO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - ANTIPOLO",
-    },
-    "Ultra Mega ARAYAT Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - ARAYAT PAMPANGA",
-    },
-    "Ultra Mega GUIGUINTO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - GUIGUINTO BULACAN"
-    },
-    "Ultra Mega ARITAO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
-    },
-    "Ultra Mega BAGONGSILANG Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BAGONG SILANG",
-    },
-    "Ultra Mega BALAGTAS NEW Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BALAGTAS",
-    },
-    "Ultra Mega BALIBAGO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BALIBAGO",
-    },
-    "Ultra Mega BALIUAG Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BALIUAG",
-    },
-    "Ultra Mega CABUYAO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - CABUYAO",
-    },
-    "Ultra Mega CANDABA Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - CANDABA",
-    },
-    "Ultra Mega CANLUBANG I Grocery": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - CANLUBANG",
-    },
-    "Ultra Mega CANLUBANG II Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC - CANLUBANG 2",
-    },
-    "Ultra Mega CORDON Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "UNLAD PRIME RETAIL DISTRIBUTION",
-    },
-    "Ultra Mega DASMARIÑAS Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - DASMARIÑAS",
-    },
-    "Ultra Mega DEPARO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - DEPARO",
-    },
-    "Ultra Mega GAGALANGIN Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - GAGALANGIN",
-    },
-    "Ultra Mega GEN. TRIAS Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC.-  GEN. TRIAS",
-    },
-    "Ultra Mega GUAGUA Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC.- GUAGUA",
-    },
-    "Ultra Mega LEMERY Grocery": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC - LEMERY BATANGAS",
-    },
-    "Ultra Mega MANILA Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - MANILA",
-    },
-    "Ultra Mega MONTALBAN Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - MONTALBAN",
-    },
-    "Ultra Mega MUNTINLUPA Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
-    },
-    "Ultra Mega NAIC Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - NAIC",
-    },
-    "Ultra Mega NOVALICHES Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - NOVALICHES",
-    },
-    "Ultra Mega PADREGARCIA Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - PADRE GARCIA",
-    },
-    "Ultra Mega POBLACION BLG Grocery": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - POBLACION",
-    },
-    "Ultra Mega QUIRINO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "UNLAD PRIME RETAIL DISTRIBUTION",
-    },
-    "Ultra Mega ROSARIO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - ROSARIO BATANGAS",
-    },
-    "Ultra Mega SAN MATEO Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - SAN MATEO RIZAL",
-    },
-    "Ultra Mega SAN MIGUEL Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC -  SAN MIGUEL",
-    },
-    "Ultra Mega SANGANDAAN Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - SANGANDAAN",
-    },
-    "Ultra Mega SANTA CRUZ Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA",
-    },
-    "Ultra Mega SAPANG PALAY Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - SAPANG PALAY",
-    },
-    "Ultra Mega STA. IGNACIA Grocery": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - STA IGNACIA",
-    },
-    "Ultra Mega TAGAYTAY Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. -  TAGAYTAY",
-    },
-    "Ultra Mega TAGUIG Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - TAGUIG",
-    },
-    "Ultra Mega TANAUAN Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
-    },
-    "Ultra Mega TANAY Grocery": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - TANAY",
-    },
-    "Ultra Mega BINANGONAN Supermarket": {
-        "CardCode": "C13-09506",
-        "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
-        "ShipToCode": "LPT MARKETING COMPANY, INC. - BINANGONAN",
-    },
-}
+
+ULTRAMEGA_STORES = Ultramega.get_ultramega_stores(get_supermarket_rows("UTMG"))
+
+
+# ULTRAMEGA_STORES = {
+#     "BALAGTAS Warehouse": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BALAGTAS",
+#     },
+#     "BALIUAG Warehouse": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BALIUAG",
+#     },
+#     "DASMARIÑAS Warehouse": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - DASMARIÑAS",
+#     },
+#     "MUNTINLUPA Warehouse": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
+#     },
+#     "Ultra Mega ALFONSO Supermarket": {
+#         "CardCode": "C13-09506",
+#          "CardName": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
+#     },
+#     "Ultra Mega ANTIPOLO NEW Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - ANTIPOLO",
+#     },
+#     "Ultra Mega ANTIPOLO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - ANTIPOLO",
+#     },
+#     "Ultra Mega ARAYAT Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - ARAYAT PAMPANGA",
+#     },
+#     "Ultra Mega GUIGUINTO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - GUIGUINTO BULACAN"
+#     },
+#     "Ultra Mega ARITAO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
+#     },
+#     "Ultra Mega BAGONGSILANG Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BAGONG SILANG",
+#     },
+#     "Ultra Mega BALAGTAS NEW Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BALAGTAS",
+#     },
+#     "Ultra Mega BALIBAGO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BALIBAGO",
+#     },
+#     "Ultra Mega BALIUAG Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BALIUAG",
+#     },
+#     "Ultra Mega CABUYAO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - CABUYAO",
+#     },
+#     "Ultra Mega CANDABA Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - CANDABA",
+#     },
+#     "Ultra Mega CANLUBANG I Grocery": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - CANLUBANG",
+#     },
+#     "Ultra Mega CANLUBANG II Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC - CANLUBANG 2",
+#     },
+#     "Ultra Mega CORDON Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "UNLAD PRIME RETAIL DISTRIBUTION",
+#     },
+#     "Ultra Mega DASMARIÑAS Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - DASMARIÑAS",
+#     },
+#     "Ultra Mega DEPARO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - DEPARO",
+#     },
+#     "Ultra Mega GAGALANGIN Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - GAGALANGIN",
+#     },
+#     "Ultra Mega GEN. TRIAS Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC.-  GEN. TRIAS",
+#     },
+#     "Ultra Mega GUAGUA Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC.- GUAGUA",
+#     },
+#     "Ultra Mega LEMERY Grocery": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC - LEMERY BATANGAS",
+#     },
+#     "Ultra Mega MANILA Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - MANILA",
+#     },
+#     "Ultra Mega MONTALBAN Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - MONTALBAN",
+#     },
+#     "Ultra Mega MUNTINLUPA Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
+#     },
+#     "Ultra Mega NAIC Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - NAIC",
+#     },
+#     "Ultra Mega NOVALICHES Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - NOVALICHES",
+#     },
+#     "Ultra Mega PADREGARCIA Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - PADRE GARCIA",
+#     },
+#     "Ultra Mega POBLACION BLG Grocery": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - POBLACION",
+#     },
+#     "Ultra Mega QUIRINO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "UNLAD PRIME RETAIL DISTRIBUTION",
+#     },
+#     "Ultra Mega ROSARIO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - ROSARIO BATANGAS",
+#     },
+#     "Ultra Mega SAN MATEO Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - SAN MATEO RIZAL",
+#     },
+#     "Ultra Mega SAN MIGUEL Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC -  SAN MIGUEL",
+#     },
+#     "Ultra Mega SANGANDAAN Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - SANGANDAAN",
+#     },
+#     "Ultra Mega SANTA CRUZ Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA",
+#     },
+#     "Ultra Mega SAPANG PALAY Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - SAPANG PALAY",
+#     },
+#     "Ultra Mega STA. IGNACIA Grocery": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - STA IGNACIA",
+#     },
+#     "Ultra Mega TAGAYTAY Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. -  TAGAYTAY",
+#     },
+#     "Ultra Mega TAGUIG Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - TAGUIG",
+#     },
+#     "Ultra Mega TANAUAN Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - MUNTINLUPA",
+#     },
+#     "Ultra Mega TANAY Grocery": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - TANAY",
+#     },
+#     "Ultra Mega BINANGONAN Supermarket": {
+#         "CardCode": "C13-09506",
+#         "CardName": "LPT MARKETING COMPANY, INC. -MUNTINLUPA TUNASAN",
+#         "ShipToCode": "LPT MARKETING COMPANY, INC. - BINANGONAN",
+#     },
+# }
