@@ -38,6 +38,10 @@ async def swagger_ui():
     return HTMLResponse(content=html_str)
 
 
+
+# first line inside the try block of the /upload function
+
+
 # Health check
 @converter_router.get("/health")
 def check():
@@ -47,9 +51,13 @@ def check():
 @converter_router.post("/upload", include_in_schema=False)
 async def upload_file(
         platform: str = Form(...),
-        files: List[UploadFile] = File(...)
+        files: List[UploadFile] = File(...),
+        db: Session = Depends(get_db)
 ):
+
     try:
+        from converter.customers_map import refresh_sm_stores
+        refresh_sm_stores()
         converted_results = []
 
         for file in files:
@@ -57,11 +65,11 @@ async def upload_file(
                 continue
 
             if platform == "tiktok":
-                status, message, content = await tiktok_excel_to_xml(file)
+                status, message, content = await tiktok_excel_to_xml(file, db_session=db)
             elif platform == "lazada":
-                status, message, content = await lazada_to_xml(file)
+                status, message, content = await lazada_to_xml(file, db_session=db)
             elif platform == "shopee":
-                status, message, content = await shopee_to_xml(file)
+                status, message, content = await shopee_to_xml(file, db_session=db)
             elif platform == "super_8":
                 status, message, content = await super8_xml(file)
             elif platform == "puregold_v1":
@@ -83,6 +91,7 @@ async def upload_file(
             elif platform == "sm_v2":
                 status, message, content = await sm_v2_xml(file)
             elif platform == "sm_v2_backtrack":
+
                 status, message, content = await sm_v2_backtrack_xml(file)
             elif platform == "sm_v1_sap_xml":
                 status, message, content = await sm_v1_sap_xml(file)

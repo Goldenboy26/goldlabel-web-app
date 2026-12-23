@@ -7,7 +7,7 @@ from sqlalchemy.orm import relationship
 from pydantic import BaseModel
 
 from app.database import Base
-
+from app.models import otmf_models
 
 # ============================================================
 # ORM models
@@ -45,6 +45,7 @@ class MappingField(Base):
     updated_at = Column(DateTime, nullable=False, server_default=func.getdate())
 
     profile = relationship("MappingProfile", back_populates="fields")
+
 
 
 # ============================================================

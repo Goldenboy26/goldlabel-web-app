@@ -9,10 +9,10 @@ from decimal import Decimal
 from io import BytesIO
 from io import StringIO
 from zipfile import ZipFile
-
 import pandas as pd
 import rarfile
 from dotenv import load_dotenv
+from backend.otmf import _otmf_uuid, _otmf_user_name, _otmf_inspect, _get_otmf_models, _otmf_await, _otmf_commit, _otmf_flush, _otmf_rollback, _otmf_execute, _otmf_local_tag, _otmf_direct_child, _otmf_header_value, OTMF_PLATFORMS, OTMF_COUNTER_KEY , update_otmf_sap_status
 
 from converter.customers_map import SUPER_8, EVER_PLUS_STORES, SM_STORES, ULTRAMEGA_STORES, SUY_SING_STORES
 from converter.original_price import EVER_ITEMS, PUREGOLD_ITEMS, SUPER8_ITEMS, ULTRAMEGA_ITEMS, WALTERMART_ITEMS, \
@@ -43,7 +43,6 @@ async def get_excel_file(file_name, skip_rows=0):
     file_name.file.seek(0)
     return pd.read_excel(BytesIO(await file_name.read()), header=0, skiprows=skip_rows, dtype=str)
 
-
 def get_name(row, name):
     elem = row.find(name)
     if elem is not None and elem.text is not None:
@@ -66,11 +65,9 @@ def transformDateTime3(date):
 def transformDateTime4(date):
     return datetime.strptime(date, "%Y-%m-%d %H:%M:%S")
 
-
 def transformDateSlashes(date):
     dt = datetime.strptime(date, "%m/%d/%Y")
     return dt.strftime("%Y-%m-%d")
-
 
 def transformDateTimeISO(date_string):
     if not date_string or date_string.strip() == "":
@@ -135,10 +132,28 @@ def failed_conversion_message(e):
         return ("Error", f"Conversion failed: {e}", None)
 
 
-async def tiktok_excel_to_xml(selected_file):
+
+async def tiktok_excel_to_xml(selected_file, db_session=None, current_user=None):
+    """Convert TikTok Excel and assign OTMF numbers inside this function."""
+    if db_session is None:
+        return (
+            "Error",
+            "OTMF tracking requires a SQLAlchemy database session. "
+            "Pass db_session from your FastAPI endpoint.",
+            None,
+        )
+
+    tracking_started = False
     try:
+        from sqlalchemy import select, update
+
+        OTMFCounter, OTMFTransaction, OTMFTransactionHistory = _get_otmf_models()
+        batch_id = _otmf_uuid.uuid4()
+        created_by = _otmf_user_name(current_user)
+        seen_sources = set()
+
         po_groups = {}
-        excelTiktokFile = await get_excel_file(selected_file, [1]);
+        excelTiktokFile = await get_excel_file(selected_file, [1])
         excelTiktokFile.columns = (
             excelTiktokFile.columns
             .str.replace(r"[^a-zA-Z0-9_]", "", regex=True)
@@ -161,38 +176,122 @@ async def tiktok_excel_to_xml(selected_file):
         xml_root = ET.Element('xml')
 
         for (OrderId, Recipient, CreatedTime, BuyerName), rows in po_groups.items():
-            document = ET.SubElement(xml_root, 'document')
+            source_order_no = str(OrderId or '').strip()
+            card_code = 'C26-02911'
+            customer_name = 'TK - ABCD 3'
+            if not source_order_no:
+                raise ValueError("A TikTok document is missing its OrderID.")
 
-            # Header
+            source_key = ("tiktok", source_order_no, card_code)
+            if source_key in seen_sources:
+                raise ValueError(f"Duplicate TikTok source order in file: {source_order_no}")
+            seen_sources.add(source_key)
+
+            # Find an existing source order before reserving another number.
+            tracking_started = True
+            existing_stmt = (
+                select(OTMFTransaction)
+                .where(
+                    OTMFTransaction.platform == "tiktok",
+                    OTMFTransaction.source_order_no == source_order_no,
+                    OTMFTransaction.card_code == card_code,
+                )
+                .with_hint(
+                    OTMFTransaction.__table__,
+                    "WITH (UPDLOCK, HOLDLOCK)",
+                    dialect_name="mssql",
+                )
+            )
+            existing_result = await _otmf_execute(db_session, existing_stmt)
+            existing = existing_result.scalar_one_or_none()
+
+            if existing is not None:
+                otmf_no = int(existing.otmf_no)
+                if existing.status == "UPLOADED_TO_SAP":
+                    raise ValueError(
+                        f"TikTok order {source_order_no} was already uploaded to SAP "
+                        f"under OTMF {otmf_no}; duplicate upload was blocked."
+                    )
+                transaction_id = existing.id
+                history_status = existing.status
+                history_remarks = (
+                    f"Existing TikTok transaction reused. File: "
+                    f"{selected_file.filename}; batch: {batch_id}."
+                )
+            else:
+                counter_result = await _otmf_execute(
+                    db_session,
+                    update(OTMFCounter)
+                    .where(OTMFCounter.counter_key == OTMF_COUNTER_KEY)
+                    .values(last_number=OTMFCounter.last_number + 1),
+                )
+                if counter_result.rowcount != 1:
+                    raise RuntimeError(
+                        f"OTMF counter '{OTMF_COUNTER_KEY}' is missing or not initialized."
+                    )
+                number_result = await _otmf_execute(
+                    db_session,
+                    select(OTMFCounter.last_number).where(
+                        OTMFCounter.counter_key == OTMF_COUNTER_KEY
+                    ),
+                )
+                otmf_no = int(number_result.scalar_one())
+
+                transaction = OTMFTransaction(
+                    otmf_no=otmf_no,
+                    batch_id=batch_id,
+                    platform="tiktok",
+                    source_order_no=source_order_no,
+                    card_code=card_code,
+                    customer_name=customer_name,
+                    original_file_name=str(selected_file.filename or '')[:260] or None,
+                    status="CONVERTED",
+                    created_by=created_by,
+                )
+                db_session.add(transaction)
+                await _otmf_flush(db_session)
+                transaction_id = transaction.id
+                history_status = "CONVERTED"
+                history_remarks = (
+                    f"OTMF {otmf_no} assigned during TikTok conversion. "
+                    f"Source order: {source_order_no}; batch: {batch_id}."
+                )
+
+            db_session.add(
+                OTMFTransactionHistory(
+                    transaction_id=transaction_id,
+                    status=history_status,
+                    remarks=history_remarks[:1000],
+                    created_by=created_by,
+                )
+            )
+
+            document = ET.SubElement(xml_root, 'document')
             header = ET.SubElement(document, 'header')
-            set_sub_element(header, 'documentNumber', OrderId)
-            set_sub_element(header, 'customerName', str('TK - ABCD 3'))
-            set_sub_element(header, 'cardcode', str('C26-02911'))
+            # SAP documentNumber receives OTMF; source OrderID is retained in DB/Remarks.
+            set_sub_element(header, 'documentNumber', otmf_no)
+            set_sub_element(header, 'customerName', customer_name)
+            set_sub_element(header, 'cardcode', card_code)
             dt = transformDateTime(CreatedTime)
             set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
             set_sub_element(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
             set_sub_element(header, 'ecommerce_sold_to', str(BuyerName))
 
-            # Footer
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            set_sub_element(importantNotification, 'Remarks', 'TK' + ' - ' + OrderId)
+            set_sub_element(importantNotification, 'Remarks', 'TK - ' + source_order_no)
 
-            # Body
             body = ET.SubElement(document, 'body')
-            OrderAmount = 0
+            order_amount = 0
             for row in rows:
                 article = ET.SubElement(body, 'article')
-
                 sku_name = get_name(row, 'SellerSKU')
                 sku = TIKTOK_PRODUCTS.get(sku_name, "UNKNOWN")
                 qty = float(get_name(row, 'Quantity') or 0)
-
                 unit_price = float(get_name(row, 'SKUUnitOriginalPrice') or 0)
 
                 price_data = TIKTOK_PRICE.get(sku_name)
                 tier_label = None
-
                 if isinstance(price_data, dict):
                     tier_label = price_data.get(f"{unit_price:.2f}")
                 elif price_data is not None:
@@ -203,11 +302,25 @@ async def tiktok_excel_to_xml(selected_file):
                 set_sub_element(article, 'buyQuantity', str(qty))
                 set_sub_element(article, 'buyCost', str(unit_price))
                 set_sub_element(article, 'buyUM', 'PCS')
-                OrderAmount += qty * unit_price
-            set_sub_element(footer, 'poCost', OrderAmount)
+                order_amount += qty * unit_price
+            set_sub_element(footer, 'poCost', order_amount)
 
-        return success_response(selected_file, xml_root)
+        # Serialize before committing so a serialization error also rolls back.
+        xml_bytes = BytesIO()
+        output_file = f"{selected_file.filename}_converted.xml"
+        ET.ElementTree(xml_root).write(xml_bytes, encoding="utf-8", xml_declaration=True)
+        xml_content = xml_bytes.getvalue()
+        await _otmf_commit(db_session)
+        tracking_started = False
+        return ("Success", f"Converted file saved:\n{output_file}", xml_content)
+
     except Exception as e:
+        if tracking_started:
+            try:
+                await _otmf_rollback(db_session)
+            except Exception:
+                traceback.print_exc()
+        traceback.print_exc()
         return failed_conversion_message(e)
 
 def build_price_tiers(rows, product_map, name_field = 'itemName', price_field = 'unitPrice'):
@@ -280,23 +393,32 @@ def sanitize_xml_columns(df):
 
     return df
 
-async def lazada_to_xml(selected_file):
-    try:
-        file = await get_excel_file(selected_file)
 
+async def lazada_to_xml(selected_file, db_session=None, current_user=None):
+    """Convert Lazada Excel and assign OTMF numbers inside this function."""
+    if db_session is None:
+        return (
+            "Error",
+            "OTMF tracking requires a SQLAlchemy database session. "
+            "Pass db_session from your FastAPI endpoint.",
+            None,
+        )
+
+    tracking_started = False
+    try:
+        from sqlalchemy import select, update
+
+        OTMFCounter, OTMFTransaction, OTMFTransactionHistory = _get_otmf_models()
+        batch_id = _otmf_uuid.uuid4()
+        created_by = _otmf_user_name(current_user)
+        seen_sources = set()
+
+        file = await get_excel_file(selected_file)
         if file is None or file.empty:
             raise ValueError("The selected Excel file is empty.")
 
-        # Sanitize Excel headers before XML conversion.
         file = sanitize_xml_columns(file)
-
-        # Convert DataFrame to XML.
-        xmlFile = file.to_xml(
-            index=False,
-            root_name='data',
-            row_name='row'
-        )
-
+        xmlFile = file.to_xml(index=False, root_name='data', row_name='row')
         parsedFile = ET.fromstring(xmlFile)
 
         all_rows = parsedFile.findall('row')
@@ -311,7 +433,6 @@ async def lazada_to_xml(selected_file):
                 get_name(row, 'createTime'),
                 get_name(row, 'shippingName')
             )
-
             if key not in po_groups:
                 po_groups[key] = []
             po_groups[key].append(row)
@@ -319,12 +440,99 @@ async def lazada_to_xml(selected_file):
         xml_root = ET.Element('xml')
 
         for (orderNumber, customerCode, customerName, createTime, username), rows in po_groups.items():
-            document = ET.SubElement(xml_root, 'document')
+            source_order_no = str(orderNumber or '').strip()
+            card_code = str(customerCode or '').strip()
+            if not source_order_no:
+                raise ValueError("A Lazada document is missing its orderNumber.")
 
-            # Header
+            source_key = ("lazada", source_order_no, card_code)
+            if source_key in seen_sources:
+                raise ValueError(f"Duplicate Lazada source order in file: {source_order_no}")
+            seen_sources.add(source_key)
+
+            tracking_started = True
+            existing_stmt = (
+                select(OTMFTransaction)
+                .where(
+                    OTMFTransaction.platform == "lazada",
+                    OTMFTransaction.source_order_no == source_order_no,
+                    OTMFTransaction.card_code == card_code,
+                )
+                .with_hint(
+                    OTMFTransaction.__table__,
+                    "WITH (UPDLOCK, HOLDLOCK)",
+                    dialect_name="mssql",
+                )
+            )
+            existing_result = await _otmf_execute(db_session, existing_stmt)
+            existing = existing_result.scalar_one_or_none()
+
+            if existing is not None:
+                otmf_no = int(existing.otmf_no)
+                if existing.status == "UPLOADED_TO_SAP":
+                    raise ValueError(
+                        f"Lazada order {source_order_no} was already uploaded to SAP "
+                        f"under OTMF {otmf_no}; duplicate upload was blocked."
+                    )
+                transaction_id = existing.id
+                history_status = existing.status
+                history_remarks = (
+                    f"Existing Lazada transaction reused. File: "
+                    f"{selected_file.filename}; batch: {batch_id}."
+                )
+            else:
+                counter_result = await _otmf_execute(
+                    db_session,
+                    update(OTMFCounter)
+                    .where(OTMFCounter.counter_key == OTMF_COUNTER_KEY)
+                    .values(last_number=OTMFCounter.last_number + 1),
+                )
+                if counter_result.rowcount != 1:
+                    raise RuntimeError(
+                        f"OTMF counter '{OTMF_COUNTER_KEY}' is missing or not initialized."
+                    )
+                number_result = await _otmf_execute(
+                    db_session,
+                    select(OTMFCounter.last_number).where(
+                        OTMFCounter.counter_key == OTMF_COUNTER_KEY
+                    ),
+                )
+                otmf_no = int(number_result.scalar_one())
+
+                transaction = OTMFTransaction(
+                    otmf_no=otmf_no,
+                    batch_id=batch_id,
+                    platform="lazada",
+                    source_order_no=source_order_no,
+                    card_code=card_code,
+                    customer_name=str(customerName or '')[:200] or None,
+                    original_file_name=str(selected_file.filename or '')[:260] or None,
+                    status="CONVERTED",
+                    created_by=created_by,
+                )
+                db_session.add(transaction)
+                await _otmf_flush(db_session)
+                transaction_id = transaction.id
+                history_status = "CONVERTED"
+                history_remarks = (
+                    f"OTMF {otmf_no} assigned during Lazada conversion. "
+                    f"Source order: {source_order_no}; batch: {batch_id}."
+                )
+
+            db_session.add(
+                OTMFTransactionHistory(
+                    transaction_id=transaction_id,
+                    status=history_status,
+                    remarks=history_remarks[:1000],
+                    created_by=created_by,
+                )
+            )
+
+            document = ET.SubElement(xml_root, 'document')
             header = ET.SubElement(document, 'header')
-            set_sub_element(header, 'documentNumber', orderNumber)
-            set_sub_element(header, 'cardcode', customerCode)
+            # SAP documentNumber receives OTMF; source orderNumber is retained in DB/Remarks.
+            set_sub_element(header, 'documentNumber', otmf_no)
+            set_sub_element(header, 'cardcode', card_code)
             set_sub_element(header, 'CompanyName', customerName)
             dt = transformDateTime2(createTime)
             set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
@@ -332,14 +540,11 @@ async def lazada_to_xml(selected_file):
             set_sub_element(header, 'ecommerce_sold_to', username)
 
             document_total = 0.00
-
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-            set_sub_element(importantNotification, 'Remarks', "LZ - " + str(orderNumber))
+            set_sub_element(importantNotification, 'Remarks', "LZ - " + source_order_no)
 
-            # Body
             body = ET.SubElement(document, 'body')
-
             po_child_group = {}
             article_nodes = {}
 
@@ -351,23 +556,16 @@ async def lazada_to_xml(selected_file):
                 tier_label = classify_price(sku, unit_price, price_tiers)
                 price_data = LAZADA_PRICE.get(name)
                 tier_label = None
-
                 if isinstance(price_data, dict):
                     tier_label = price_data.get(unit_price)
 
-
-                # unit_price = LAZADA_PRICE.get(name, 0)
                 key = (sku, name)
-
                 if key not in po_child_group:
                     po_child_group[key] = {"qty": 0, "total_price": 0.00, 'price': 0.00}
 
-
                 po_child_group[key]["qty"] += 1
-
                 price_float = float(unit_price or 0)
                 po_child_group[key]["price"] = price_float
-
                 document_total += price_float
 
                 if key in article_nodes:
@@ -378,7 +576,6 @@ async def lazada_to_xml(selected_file):
 
                 article = ET.SubElement(body, 'article')
                 article_nodes[key] = article
-
                 set_sub_element(article, 'sku', sku)
                 set_sub_element(article, 'skuDescription', name)
                 set_sub_element(article, 'buyQuantity', '1')
@@ -388,13 +585,42 @@ async def lazada_to_xml(selected_file):
 
             set_sub_element(footer, 'poCost', str(round(document_total, 2)))
 
-        return success_response(selected_file, xml_root)
+        xml_bytes = BytesIO()
+        output_file = f"{selected_file.filename}_converted.xml"
+        ET.ElementTree(xml_root).write(xml_bytes, encoding="utf-8", xml_declaration=True)
+        xml_content = xml_bytes.getvalue()
+        await _otmf_commit(db_session)
+        tracking_started = False
+        return ("Success", f"Converted file saved:\n{output_file}", xml_content)
+
     except Exception as e:
+        if tracking_started:
+            try:
+                await _otmf_rollback(db_session)
+            except Exception:
+                traceback.print_exc()
         traceback.print_exc()
         return failed_conversion_message(e)
 
-async def shopee_to_xml(selected_file):
+async def shopee_to_xml(selected_file, db_session=None, current_user=None):
+    """Convert Shopee Excel and assign OTMF numbers inside this function."""
+    if db_session is None:
+        return (
+            "Error",
+            "OTMF tracking requires a SQLAlchemy database session. "
+            "Pass db_session from your FastAPI endpoint.",
+            None,
+        )
+
+    tracking_started = False
     try:
+        from sqlalchemy import select, update
+
+        OTMFCounter, OTMFTransaction, OTMFTransactionHistory = _get_otmf_models()
+        batch_id = _otmf_uuid.uuid4()
+        created_by = _otmf_user_name(current_user)
+        seen_sources = set()
+
         po_groups = {}
         file = await get_excel_file(selected_file)
         file.columns = (
@@ -403,9 +629,7 @@ async def shopee_to_xml(selected_file):
         )
         xmlFile = file.to_xml(index=False)
         parsedFile = ET.fromstring(xmlFile)
-
         all_rows = parsedFile.findall('row')
-
         price_tiers = build_price_tiers(all_rows, SHOPEE_PRODUCTS, "ProductName", "OriginalPrice")
 
         for row in parsedFile.findall('row'):
@@ -416,13 +640,11 @@ async def shopee_to_xml(selected_file):
                 get_name(row, 'OrderCreationDate'),
                 get_name(row, 'UsernameBuyer'),
             )
-
             if key not in po_groups:
                 po_groups[key] = []
             po_groups[key].append(row)
 
         documents_by_number = {}
-
         for (document_no, customer_code, customer_name, date_created, username), rows in po_groups.items():
             if document_no not in documents_by_number:
                 documents_by_number[document_no] = {
@@ -432,46 +654,121 @@ async def shopee_to_xml(selected_file):
                     'username': username,
                     'rows': []
                 }
-
             documents_by_number[document_no]['rows'].extend(rows)
 
         xml_root = ET.Element('xml')
 
         for document_no, doc_data in documents_by_number.items():
-
-            # Header
             rows = doc_data['rows']
             customer_code = doc_data['customer_code']
             customer_name = doc_data['customer_name']
             date_created = doc_data['date_created']
             username = doc_data['username']
+            source_order_no = str(document_no or '').strip()
+            card_code = str(customer_code or '').strip()
+            if not source_order_no:
+                raise ValueError("A Shopee document is missing its OrderID.")
+
+            source_key = ("shopee", source_order_no, card_code)
+            if source_key in seen_sources:
+                raise ValueError(f"Duplicate Shopee source order in file: {source_order_no}")
+            seen_sources.add(source_key)
+
+            tracking_started = True
+            existing_stmt = (
+                select(OTMFTransaction)
+                .where(
+                    OTMFTransaction.platform == "shopee",
+                    OTMFTransaction.source_order_no == source_order_no,
+                    OTMFTransaction.card_code == card_code,
+                )
+                .with_hint(
+                    OTMFTransaction.__table__,
+                    "WITH (UPDLOCK, HOLDLOCK)",
+                    dialect_name="mssql",
+                )
+            )
+            existing_result = await _otmf_execute(db_session, existing_stmt)
+            existing = existing_result.scalar_one_or_none()
+
+            if existing is not None:
+                otmf_no = int(existing.otmf_no)
+                if existing.status == "UPLOADED_TO_SAP":
+                    raise ValueError(
+                        f"Shopee order {source_order_no} was already uploaded to SAP "
+                        f"under OTMF {otmf_no}; duplicate upload was blocked."
+                    )
+                transaction_id = existing.id
+                history_status = existing.status
+                history_remarks = (
+                    f"Existing Shopee transaction reused. File: "
+                    f"{selected_file.filename}; batch: {batch_id}."
+                )
+            else:
+                counter_result = await _otmf_execute(
+                    db_session,
+                    update(OTMFCounter)
+                    .where(OTMFCounter.counter_key == OTMF_COUNTER_KEY)
+                    .values(last_number=OTMFCounter.last_number + 1),
+                )
+                if counter_result.rowcount != 1:
+                    raise RuntimeError(
+                        f"OTMF counter '{OTMF_COUNTER_KEY}' is missing or not initialized."
+                    )
+                number_result = await _otmf_execute(
+                    db_session,
+                    select(OTMFCounter.last_number).where(
+                        OTMFCounter.counter_key == OTMF_COUNTER_KEY
+                    ),
+                )
+                otmf_no = int(number_result.scalar_one())
+
+                transaction = OTMFTransaction(
+                    otmf_no=otmf_no,
+                    batch_id=batch_id,
+                    platform="shopee",
+                    source_order_no=source_order_no,
+                    card_code=card_code,
+                    customer_name=str(customer_name or '')[:200] or None,
+                    original_file_name=str(selected_file.filename or '')[:260] or None,
+                    status="CONVERTED",
+                    created_by=created_by,
+                )
+                db_session.add(transaction)
+                await _otmf_flush(db_session)
+                transaction_id = transaction.id
+                history_status = "CONVERTED"
+                history_remarks = (
+                    f"OTMF {otmf_no} assigned during Shopee conversion. "
+                    f"Source order: {source_order_no}; batch: {batch_id}."
+                )
+
+            db_session.add(
+                OTMFTransactionHistory(
+                    transaction_id=transaction_id,
+                    status=history_status,
+                    remarks=history_remarks[:1000],
+                    created_by=created_by,
+                )
+            )
 
             document = ET.SubElement(xml_root, 'document')
-
-            # Header
             header = ET.SubElement(document, 'header')
-            set_sub_element(header, 'documentNumber', document_no)
-            set_sub_element(header, 'cardcode', customer_code)
+            # SAP documentNumber receives OTMF; source OrderID is retained in DB/Remarks.
+            set_sub_element(header, 'documentNumber', otmf_no)
+            set_sub_element(header, 'cardcode', card_code)
             set_sub_element(header, 'CompanyName', customer_name)
             set_sub_element(header, 'ecommerce_sold_to', username)
 
             dt = transformDateTime3(date_created)
-
             set_sub_element(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
             set_sub_element(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
 
-            # Footer
             footer = ET.SubElement(document, 'footer')
             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-
-            set_sub_element(
-                importantNotification,
-                'Remarks',
-                'Shopee - ' + str(document_no)
-            )
+            set_sub_element(importantNotification, 'Remarks', 'Shopee - ' + source_order_no)
 
             body = ET.SubElement(document, 'body')
-
             total_pocost = 0
 
             for row in rows:
@@ -479,252 +776,43 @@ async def shopee_to_xml(selected_file):
                 sku = SHOPEE_PRODUCTS.get(name, "UNKNOWN")
                 unit_price = float(get_name(row, 'OriginalPrice') or 0)
                 price_data = SHOPEE_PRICE.get(sku)
-
                 tier_label = None
                 if isinstance(price_data, dict):
                     tier_label = price_data.get(unit_price)
 
-                # price = float(
-                #     LAZADA_PRICE.get(
-                #         getName(row, 'ProductName'),
-                #         0
-                #     )
-                # )
-
                 qty = float(get_name(row, 'Quantity') or 0)
                 article = ET.SubElement(body, 'article')
-
                 set_sub_element(
                     article,
                     'sku',
-                    SHOPEE_PRODUCTS.get(
-                        get_name(row, 'ProductName'),
-                        'UNKNOWN PRODUCT'
-                    )
+                    SHOPEE_PRODUCTS.get(get_name(row, 'ProductName'), 'UNKNOWN PRODUCT')
                 )
-
                 set_sub_element(article, 'skuDescription', get_name(row, 'ProductName'))
                 set_sub_element(article, 'buyQuantity', str(qty))
                 set_sub_element(article, 'buyCost', str(unit_price))
                 set_sub_element(article, 'Uom', 'PCS')
                 set_sub_element(article, 'priceList', '16' if tier_label == 'regular' else '110')
-
-                set_sub_element(
-                    article,
-                    'LessVoucher',
-                    str(get_name(row, 'ShopeeVoucherPHP'))
-                )
-
+                set_sub_element(article, 'LessVoucher', str(get_name(row, 'ShopeeVoucherPHP')))
                 total_pocost += qty * unit_price
 
             set_sub_element(footer, 'poCost', str(round(total_pocost, 2)))
-        return success_response(selected_file, xml_root)
+
+        xml_bytes = BytesIO()
+        output_file = f"{selected_file.filename}_converted.xml"
+        ET.ElementTree(xml_root).write(xml_bytes, encoding="utf-8", xml_declaration=True)
+        xml_content = xml_bytes.getvalue()
+        await _otmf_commit(db_session)
+        tracking_started = False
+        return ("Success", f"Converted file saved:\n{output_file}", xml_content)
+
     except Exception as e:
+        if tracking_started:
+            try:
+                await _otmf_rollback(db_session)
+            except Exception:
+                traceback.print_exc()
         traceback.print_exc()
         return failed_conversion_message(e)
-
-# async def lazada_sales_to_xml(selected_file):
-#     try:
-#         file = await get_excel_file(selected_file)
-#         xmlFile = file.to_xml(index=False)
-#         parsedFile = ET.fromstring(xmlFile)
-#
-#         po_groups = {}
-#
-#         for row in parsedFile.findall('row'):
-#             key = (
-#                 getName(row, 'orderNumber'),
-#                 'C23-01821',
-#                 'LZ - ABCD 1',
-#                 getName(row, 'createTime'),
-#                 getName(row, 'shippingName')
-#             )
-#
-#             if key not in po_groups:
-#                 po_groups[key] = []
-#             po_groups[key].append(row)
-#
-#         xml_root = ET.Element('xml')
-#
-#         for (orderNumber, customerCode, customerName, createTime, username), rows in po_groups.items():
-#             document = ET.SubElement(xml_root, 'document')
-#
-#             # Header
-#             header = ET.SubElement(document, 'header')
-#             setSubElement(header, 'documentNumber', orderNumber)
-#             setSubElement(header, 'cardcode', customerCode)
-#             setSubElement(header, 'CompanyName', customerName)
-#             dt = transformDateTime2(createTime)
-#             setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-#             setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
-#             setSubElement(header, 'ecommerce_sold_to', username)
-#
-#             document_total = 0.00
-#
-#             footer = ET.SubElement(document, 'footer')
-#             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-#             setSubElement(importantNotification, 'Remarks', "LZ - " + str(orderNumber))
-#
-#             # Body
-#             body = ET.SubElement(document, 'body')
-#
-#             po_child_group = {}
-#             article_nodes = {}
-#
-#             for row in rows:
-#                 name = getName(row, 'itemName')
-#                 sku = LAZADA_PRODUCTS.get(name, "UNKNOWN")
-#
-#                 unit_price = LAZADA_PRICE_SALES.get(name, 0)
-#                 key = (sku, name)
-#
-#                 if key not in po_child_group:
-#                     po_child_group[key] = {"qty": 0, "total_price": 0.00, 'price': 0.00}
-#
-#                 po_child_group[key]["qty"] += 1
-#
-#                 price_float = float(unit_price or 0)
-#                 po_child_group[key]["price"] = price_float
-#
-#                 document_total += price_float
-#
-#                 if key in article_nodes:
-#                     article = article_nodes[key]
-#                     article.find("buyQuantity").text = str(po_child_group[key]["qty"])
-#                     article.find("buyCost").text = str(po_child_group[key]["price"])
-#                     continue
-#
-#                 article = ET.SubElement(body, 'article')
-#                 article_nodes[key] = article
-#
-#                 setSubElement(article, 'sku', sku)
-#                 setSubElement(article, 'skuDescription', name)
-#                 setSubElement(article, 'buyQuantity', '1')
-#                 setSubElement(article, 'buyCost', str(po_child_group[key]["price"]))
-#                 setSubElement(article, 'Uom', 'PCS')
-#
-#             setSubElement(footer, 'poCost', str(round(document_total, 2)))
-#
-#         return success_response(selected_file, xml_root)
-#     except Exception as e:
-#         return failed_conversion_message(e)
-#
-# async def shopee_sales_to_xml(selected_file):
-#     try:
-#         po_groups = {}
-#         file = await get_excel_file(selected_file)
-#         file.columns = (
-#             file.columns
-#             .str.replace(r"[^a-zA-Z0-9_]", "", regex=True)
-#         )
-#         xmlFile = file.to_xml(index=False)
-#         parsedFile = ET.fromstring(xmlFile)
-#         for row in parsedFile.findall('row'):
-#             key = (
-#                 getName(row, 'OrderID'),
-#                 'C23-01822',
-#                 'SH - ABCD 2',
-#                 getName(row, 'OrderCreationDate'),
-#                 getName(row, 'UsernameBuyer'),
-#             )
-#
-#             if key not in po_groups:
-#                 po_groups[key] = []
-#             po_groups[key].append(row)
-#
-#         documents_by_number = {}
-#
-#         for (document_no, customer_code, customer_name, date_created, username), rows in po_groups.items():
-#             if document_no not in documents_by_number:
-#                 documents_by_number[document_no] = {
-#                     'customer_code': customer_code,
-#                     'customer_name': customer_name,
-#                     'date_created': date_created,
-#                     'username': username,
-#                     'rows': []
-#                 }
-#
-#             documents_by_number[document_no]['rows'].extend(rows)
-#
-#         xml_root = ET.Element('xml')
-#
-#         for document_no, doc_data in documents_by_number.items():
-#
-#             # Header
-#             rows = doc_data['rows']
-#             customer_code = doc_data['customer_code']
-#             customer_name = doc_data['customer_name']
-#             date_created = doc_data['date_created']
-#             username = doc_data['username']
-#
-#             document = ET.SubElement(xml_root, 'document')
-#
-#             # Header
-#             header = ET.SubElement(document, 'header')
-#             setSubElement(header, 'documentNumber', document_no)
-#             setSubElement(header, 'cardcode', customer_code)
-#             setSubElement(header, 'CompanyName', customer_name)
-#             setSubElement(header, 'ecommerce_sold_to', username)
-#
-#             dt = transformDateTime3(date_created)
-#
-#             setSubElement(header, 'dateEntry', dt.strftime("%Y-%m-%d"))
-#             setSubElement(header, 'dateReceipt', dt.strftime("%Y-%m-%d"))
-#
-#             # Footer
-#             footer = ET.SubElement(document, 'footer')
-#             importantNotification = ET.SubElement(footer, 'ImportantNotification')
-#
-#             setSubElement(
-#                 importantNotification,
-#                 'Remarks',
-#                 'Shopee - ' + str(document_no)
-#             )
-#
-#             body = ET.SubElement(document, 'body')
-#
-#             total_pocost = 0
-#
-#             for row in rows:
-#                 price = float(
-#                     SHOPEE_PRICE_SALES.get(
-#                         getName(row, 'ProductName'),
-#                         0
-#                     )
-#                 )
-#
-#                 qty = float(getName(row, 'Quantity'))
-#
-#                 article = ET.SubElement(body, 'article')
-#
-#                 setSubElement(
-#                     article,
-#                     'sku',
-#                     SHOPEE_PRODUCTS.get(
-#                         getName(row, 'ProductName'),
-#                         'UNKNOWN PRODUCT'
-#                     )
-#                 )
-#
-#                 setSubElement(article, 'skuDescription', getName(row, 'ProductName'))
-#                 setSubElement(article, 'buyQuantity', str(qty))
-#                 setSubElement(article, 'buyCost', str(price))
-#                 setSubElement(article, 'Uom', 'PCS')
-#
-#                 setSubElement(
-#                     article,
-#                     'LessVoucher',
-#                     str(getName(row, 'ShopeeVoucherPHP'))
-#                 )
-#
-#                 total_pocost += qty * price
-#
-#             setSubElement(footer, 'poCost', str(round(total_pocost, 2)))
-#         return success_response(selected_file, xml_root)
-#     except Exception as e:
-#         traceback.print_exc()
-#         return failed_conversion_message(e)
-
 
 def elem_to_dict(elem):
     data = {}
@@ -1004,7 +1092,7 @@ async def puregold_v1_xml(selected_file):
     content = await selected_file.read()
     zip_bytes = BytesIO(content)
     xml_root = ET.Element("xml")
-
+    # raw files may be in ZIP file of xml or xml file only
     try:
         with ZipFile(zip_bytes) as z:
             for filename in z.namelist():
@@ -2096,6 +2184,7 @@ async def sm_v1_sap_xml(selected_file):
             item_warehouse = ""
 
             prefix = SiteName.upper()
+
             if prefix.startswith("SMCO"):
                 card_code = "C16-12280"
                 card_name = "SANFORD MARKETING CORPORATION"

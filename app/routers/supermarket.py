@@ -226,6 +226,7 @@ async def create_mapping(mapping_id: str, data: SupermarketMappingCreate, db: Se
                 detail="Mapping not found"
             )
 
+        mapping.key_map = data.key_map
         mapping.market = data.market
         mapping.cardcode = data.cardcode
         mapping.cardname = data.cardname

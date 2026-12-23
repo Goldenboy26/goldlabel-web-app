@@ -10,7 +10,7 @@ from app.config import settings
 load_dotenv()
 
 def create_get_db(URL: str):
-    engine = create_engine(URL, echo=True)
+    engine = create_engine(URL, echo=False)
     SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
     Base = declarative_base()
