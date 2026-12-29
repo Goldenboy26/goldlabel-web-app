@@ -28,6 +28,22 @@ async def home(request: Request):
         {"request": request}
     )
 
+
+@ui_router.get("/mapping", name="mapping")
+async def home(request: Request):
+    return templates.TemplateResponse(
+        "mapping.html",
+        {"request": request}
+    )
+
+@ui_router.get("/row-mapping", name="row-mapping")
+async def home(request: Request):
+    return templates.TemplateResponse(
+        "row-mapping.html",
+        {"request": request}
+    )
+
+
 ## Product endpoints
 #@app.post("/products/", response_model=schemas.ProductResponse, status_code=status.HTTP_201_CREATED)
 #def create_product(

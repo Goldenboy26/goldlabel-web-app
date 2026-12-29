@@ -1,0 +1,611 @@
+{% extends './layout/layout.html' %}
+<style>
+    .tabulator .tabulator-footer {
+        background-color: #f8f9fa !important;
+        border-top: 1px solid #dee2e6 !important;
+        padding: 10px 15px !important;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+    }
+
+    .tabulator .tabulator-footer .tabulator-paginator {
+        display: flex;
+        align-items: center;
+        gap: 2px;
+    }
+
+    .tabulator .tabulator-footer .tabulator-page {
+        display: inline-block !important;
+        padding: 0.375rem 0.75rem !important;
+        margin: 0 2px !important;
+        font-size: 0.875rem !important;
+        font-weight: 500 !important;
+        color: #0d6efd !important;
+        background-color: #fff !important;
+        border: 1px solid #dee2e6 !important;
+        border-radius: 0.25rem !important;
+        transition: all 0.15s ease-in-out !important;
+    }
+
+    .tabulator .tabulator-footer .tabulator-page:not(.disabled):hover {
+        color: #0a58ca !important;
+        background-color: #e9ecef !important;
+        border-color: #dee2e6 !important;
+        cursor: pointer !important;
+    }
+
+    .tabulator .tabulator-footer .tabulator-page.active {
+        z-index: 3 !important;
+        color: #fff !important;
+        background-color: #0d6efd !important;
+        border-color: #0d6efd !important;
+    }
+
+    .tabulator .tabulator-footer .tabulator-page:disabled,
+    .tabulator .tabulator-footer .tabulator-page[disabled],
+    .tabulator .tabulator-footer .tabulator-page.disabled {
+        color: #6c757d !important;
+        pointer-events: none !important;
+        background-color: #fff !important;
+        border-color: #dee2e6 !important;
+        opacity: 0.6 !important;
+    }
+
+    .tabulator .tabulator-footer .tabulator-page-size {
+        padding: 0.25rem 2rem 0.25rem 0.5rem !important;
+        font-size: 0.875rem !important;
+        font-weight: 400 !important;
+        line-height: 1.5 !important;
+        color: #212529 !important;
+        background-color: #fff !important;
+        border: 1px solid #ced4da !important;
+        border-radius: 0.25rem !important;
+        margin-right: 15px !important;
+        appearance: auto !important;
+    }
+</style>
+{% block content %}
+<main class="app-main">
+
+  <!-- Toast Notification Container -->
+  <div class="toast-container position-fixed top-0 end-0 p-3" style="z-index: 1055;">
+    <div id="serverToast" class="toast align-items-center border-0" role="alert" aria-live="assertive" aria-atomic="true">
+      <div class="d-flex">
+        <div class="toast-body text-white fw-bold" id="serverToastMessage"></div>
+        <button type="button" class="btn-close btn-close-white me-2 m-auto" data-bs-dismiss="toast" aria-label="Close"></button>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-content-header">
+    <div class="container-fluid">
+      <div class="row">
+        <div class="col-sm-6">
+          <h1 class="mb-0 fs-3">Supermarket Mapping</h1>
+        </div>
+        <div class="col-sm-6">
+          <nav aria-label="breadcrumb">
+            <ol class="breadcrumb float-sm-end">
+              <li class="breadcrumb-item"><a href="#">Home</a></li>
+              <li class="breadcrumb-item"><a href="#">Supermarket Mapping</a></li>
+            </ol>
+          </nav>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="app-content">
+    <div class="container-fluid">
+      <div class="card">
+        <div class="card-header">
+          <h3 class="card-title">
+            <select name="platform" id="platform" required class="form-control form-select-sm w-auto">
+              <option value="" disabled>-- Choose Platform --</option>
+            </select>
+          </h3>
+          <div class="card-tools">
+            <div class="col-12">
+              <div class="d-flex flex-wrap justify-content-md-end gap-2" style="margin-top: 1px;">
+                <div class="input-group input-group-sm" style="margin-top: 1px;width: 16rem">
+                  <span class="input-group-text">
+                    <i class="bi bi-search" aria-hidden="true"></i>
+                  </span>
+                  <input id="table-filter" type="search" class="form-control" placeholder="Filter rows&hellip;" aria-label="Filter rows" />
+                </div>
+                <button type="button" class="btn btn-sm btn-primary" data-bs-toggle="modal" data-bs-target="#modal-add-supermarket">
+                  <i class="bi bi-person-plus-fill me-1" aria-hidden="true"> </i>
+                  New Supermarket
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="card-body">
+          <div class="d-flex gap-2 mb-3">
+            <button id="export-csv" type="button" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-filetype-csv me-1" aria-hidden="true"></i> Export CSV
+            </button>
+            <button id="export-json" type="button" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-filetype-json me-1" aria-hidden="true"></i> Export JSON
+            </button>
+            <button id="print-table" type="button" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-printer me-1" aria-hidden="true"></i> Print
+            </button>
+          </div>
+          <div id="users-table"></div>
+        </div>
+        <div class="card-footer text-secondary small"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Add Supermarket Modal -->
+  <div class="modal fade" id="modal-add-supermarket" tabindex="-1" aria-labelledby="modal-add-supermarket-label" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form>
+          <div class="modal-header">
+            <h5 class="modal-title" id="modal-add-supermarket-label">Add Supermarket</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <div class="mb-3" id="spmktMapKeyDiv">
+              <label for="spmktMapKey" class="form-label">Map Key</label>
+              <input type="text" class="form-control" id="spmktMapKey" placeholder="SSM VISTA MALL NAGA" />
+            </div>
+            <div class="mb-3" id="spmktCardCodeDiv">
+              <label for="spmktCardCode" class="form-label">CAN #</label>
+              <input type="text" class="form-control" id="spmktCardCode" placeholder="C16-12278" />
+            </div>
+            <div class="mb-3" id="spmktCardNameDiv">
+              <label for="spmktCardName" class="form-label">Customer Name</label>
+              <input type="text" class="form-control" id="spmktCardName" placeholder="SUPER SHOPPING MARKET INC." />
+            </div>
+            <div class="mb-3" id="spmktWhsDiv">
+              <label for="spmktWhs" class="form-label">Warehouse</label>
+              <input type="text" class="form-control" id="spmktWhs" placeholder="MGM CAVITE" />
+            </div>
+            <div class="mb-3" id="spmktMarketDiv">
+              <label for="spmktMarket" class="form-label">Market</label>
+              <input type="text" class="form-control" id="spmktMarket" placeholder="SM" />
+            </div>
+            <div class="mb-3" id="spmktItemWhsDiv">
+              <label for="spmktItemWhs" class="form-label">Item Warehouse</label>
+              <input type="text" class="form-control" id="spmktItemWhs" placeholder="WHDMC" />
+            </div>
+            <div class="mb-3" id="spmktAddressDiv">
+              <label for="spmktAddress" class="form-label">Address</label>
+              <input type="text" class="form-control" id="spmktAddress" placeholder="Sample Address" />
+            </div>
+            <div class="mb-3" id="spmktShipToDiv">
+              <label for="spmktShipTo" class="form-label">Ship To Code</label>
+              <input type="text" class="form-control" id="spmktShipTo" placeholder="ShipTo-123" />
+            </div>
+            <div class="mb-3 form-check" id="rowIsActiveDiv">
+              <input type="checkbox" class="form-check-input" id="rowIsActive" checked>
+              <label class="form-check-label" for="rowIsActive">Is Active</label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Create Supermarket</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <!-- end Add Supermarket Modal -->
+
+  <!-- Edit Supermarket Modal -->
+  <div class="modal fade" id="modal-edit-supermarket" tabindex="-1" aria-labelledby="modal-edit-supermarket-label" aria-hidden="true">
+    <div class="modal-dialog">
+      <div class="modal-content">
+        <form id="editSupermarketForm">
+          <div class="modal-header">
+            <h5 class="modal-title" id="modal-edit-supermarket-label">Edit Supermarket</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+          </div>
+          <div class="modal-body">
+            <input type="hidden" id="editSupermarketId">
+            <div class="mb-3" id="editSpmktMapKeyDiv">
+              <label for="editSpmktMapKey" class="form-label">Map Key</label>
+              <input type="text" class="form-control" id="editSpmktMapKey">
+            </div>
+            <div class="mb-3" id="editSpmktCardCodeDiv">
+              <label for="editSpmktCardCode" class="form-label">CAN #</label>
+              <input type="text" class="form-control" id="editSpmktCardCode">
+            </div>
+            <div class="mb-3" id="editSpmktCardNameDiv">
+              <label for="editSpmktCardName" class="form-label">Customer Name</label>
+              <input type="text" class="form-control" id="editSpmktCardName">
+            </div>
+            <div class="mb-3" id="editSpmktWhsDiv">
+              <label for="editSpmktWhs" class="form-label">Warehouse</label>
+              <input type="text" class="form-control" id="editSpmktWhs">
+            </div>
+            <div class="mb-3" id="editSpmktMarketDiv">
+              <label for="editSpmktMarket" class="form-label">Market</label>
+              <input type="text" class="form-control" id="editSpmktMarket">
+            </div>
+            <div class="mb-3" id="editSpmktItemWhsDiv">
+              <label for="editSpmktItemWhs" class="form-label">Item Warehouse</label>
+              <input type="text" class="form-control" id="editSpmktItemWhs">
+            </div>
+            <div class="mb-3" id="editSpmktAddressDiv">
+              <label for="editSpmktAddress" class="form-label">Address</label>
+              <input type="text" class="form-control" id="editSpmktAddress">
+            </div>
+            <div class="mb-3" id="editSpmktShipToDiv">
+              <label for="editSpmktShipTo" class="form-label">Ship To Code</label>
+              <input type="text" class="form-control" id="editSpmktShipTo">
+            </div>
+             <div class="mb-3 form-check" id="editRowIsActiveDiv">
+              <input type="checkbox" class="form-check-input" id="editRowIsActive">
+              <label class="form-check-label" for="editRowIsActive">Is Active</label>
+            </div>
+          </div>
+          <div class="modal-footer">
+            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+            <button type="submit" class="btn btn-primary">Save Changes</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  <!-- end Edit Supermarket Modal -->
+
+</main>
+
+<script>
+(function () {
+    // ---------- Shared state ----------
+    let table = null; // holds the single live Tabulator instance
+
+    // ---------- Notifications ----------
+    function showNotification(message, type = 'success') {
+        const toastEl = document.getElementById('serverToast');
+        const toastMessage = document.getElementById('serverToastMessage');
+        toastMessage.textContent = message;
+
+        toastEl.classList.remove('text-bg-success', 'text-bg-danger', 'text-bg-warning', 'text-bg-info');
+        if (type === 'success') toastEl.classList.add('text-bg-success');
+        else if (type === 'error') toastEl.classList.add('text-bg-danger');
+        else toastEl.classList.add('text-bg-info');
+
+        new bootstrap.Toast(toastEl).show();
+    }
+
+    // ---------- Shared modal close + cleanup + refresh helper ----------
+    // Waits for Bootstrap's fade-out to actually finish before doing any
+    // heavy DOM work (like rebuilding the table), and always removes any
+    // leftover backdrop / body classes afterward.
+    function closeModalAndRefresh(modalElement, { resetForm = null, refresh = null } = {}) {
+        const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+
+        const onHidden = async () => {
+            modalElement.removeEventListener('hidden.bs.modal', onHidden);
+            document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('padding-right');
+            document.body.style.removeProperty('overflow');
+
+            if (resetForm) resetForm.reset();
+            if (refresh) await refresh();
+        };
+
+        modalElement.addEventListener('hidden.bs.modal', onHidden, { once: true });
+        modal.hide();
+    }
+
+    // ---------- Status badge formatter ----------
+    const statusBadge = (cell) => {
+        let value = cell.getValue();
+        if (value === true || value === 1 || value === "1") value = "Yes";
+        else if (value === false || value === 0 || value === "0") value = "No";
+        const map = { "Yes": 'primary', "No": 'danger' };
+        const color = map[value] || 'secondary';
+        return `<span class="badge text-bg-${color}">${value}</span>`;
+    };
+
+    // ---------- Add Modal input visibility rules ----------
+    function displayInputsBasedOnSelectedMap(currentMap, prefix = "spmkt") {
+        const toggle = (divId, inputId, isVisible, isRequiredDefault = false) => {
+            const div = document.getElementById(divId);
+            const input = document.getElementById(inputId);
+            if (div) div.style.display = isVisible ? "block" : "none";
+            if (input) {
+                if (isVisible && isRequiredDefault) input.setAttribute("required", "true");
+                else input.removeAttribute("required");
+            }
+        };
+
+        let showItemWhs = true, showWhs = true, showCardCode = true;
+
+        if (currentMap === 'UTMG' || currentMap === 'EVER' || currentMap === 'SUPER8') {
+            showItemWhs = false;
+            showWhs = false;
+        } else if (currentMap === 'SYSNG') {
+            showItemWhs = false;
+            showWhs = false;
+            showCardCode = false;
+        }
+
+        toggle(prefix + "ItemWhsDiv", prefix + "ItemWhs", showItemWhs, false);
+        toggle(prefix + "WhsDiv", prefix + "Whs", showWhs, false);
+        toggle(prefix + "CardCodeDiv", prefix + "CardCode", showCardCode, true);
+        toggle(prefix + "MapKeyDiv", prefix + "MapKey", true, true);
+        toggle(prefix + "CardNameDiv", prefix + "CardName", true, true);
+        toggle(prefix + "MarketDiv", prefix + "Market", true, true);
+        toggle(prefix + "AddressDiv", prefix + "Address", true, false);
+        toggle(prefix + "ShipToDiv", prefix + "ShipTo", true, false);
+    }
+
+    // ---------- Edit Modal input visibility based on existing row data ----------
+    function toggleEditInputsBasedOnData(rowData) {
+        const toggle = (divId, inputId, val, isRequiredDefault = false) => {
+            const div = document.getElementById(divId);
+            const input = document.getElementById(inputId);
+            const isNull = (val === null || val === undefined || val === 'NULL' || String(val).trim() === '');
+            if (div) div.style.display = isNull ? 'none' : 'block';
+            if (input) {
+                if (!isNull && isRequiredDefault) input.setAttribute("required", "true");
+                else input.removeAttribute("required");
+            }
+        };
+
+        toggle("editSpmktMapKeyDiv", "editSpmktMapKey", rowData.key_map, true);
+        toggle("editSpmktCardCodeDiv", "editSpmktCardCode", rowData.cardcode, true);
+        toggle("editSpmktCardNameDiv", "editSpmktCardName", rowData.cardname, true);
+        toggle("editSpmktWhsDiv", "editSpmktWhs", rowData.warehouse, false);
+        toggle("editSpmktMarketDiv", "editSpmktMarket", rowData.market, true);
+        toggle("editSpmktItemWhsDiv", "editSpmktItemWhs", rowData.itemwarehouse, false);
+        toggle("editSpmktAddressDiv", "editSpmktAddress", rowData.address, false);
+        toggle("editSpmktShipToDiv", "editSpmktShipTo", rowData.shiptocode, false);
+    }
+
+    // ---------- Load platform dropdown ----------
+    async function loadPlatforms() {
+        const response = await fetch("/api/supermarket");
+        if (!response.ok) return;
+
+        const data = await response.json();
+        const platforms = [...new Set(data.map(d => d.market))];
+
+        const select = document.getElementById("platform");
+        select.innerHTML = "<option value='' disabled>-- Choose Platform --</option>";
+        platforms.forEach(platform => {
+            select.innerHTML += `<option value="${platform}">${platform}</option>`;
+        });
+
+        if (platforms.includes('SM')) select.value = 'SM';
+    }
+
+    // ---------- Load / rebuild table ----------
+    async function loadContent() {
+        const platform = document.getElementById("platform").value || "SM";
+        displayInputsBasedOnSelectedMap(platform, "spmkt");
+
+        const market = platform ? "?market=" + platform : "";
+        const url = "/api/supermarket" + market;
+
+        let data = [];
+        try {
+            const response = await fetch(url, { method: "GET" });
+            if (response.ok) {
+                data = await response.json();
+            } else {
+                console.error("Failed to load supermarket data:", response.status);
+                showNotification("Failed to load table data.", "error");
+            }
+        } catch (error) {
+            console.error("Error fetching data:", error);
+            showNotification("Failed to load table data.", "error");
+        }
+
+        // CRITICAL: destroy any existing Tabulator instance before creating
+        // a new one, otherwise old instances/rows/listeners pile up on the
+        // same DOM element and cause stale-row and duplicate-event issues.
+        if (table) {
+            table.destroy();
+            table = null;
+        }
+
+        const actionButtons = function () {
+            return `
+                <button type="button" class="btn btn-sm btn-primary edit-btn"
+                    data-bs-toggle="modal"
+                    data-bs-target="#modal-edit-supermarket">
+                    Edit
+                </button>
+                <button type="button" class="btn btn-sm btn-danger delete-btn">
+                    Delete
+                </button>
+            `;
+        };
+
+        table = new Tabulator('#users-table', {
+            data: data,
+            layout: 'fitColumns',
+            pagination: true,
+            paginationSize: 10,
+            paginationSizeSelector: [10, 25, 50, 100],
+            movableColumns: true,
+            columns: [
+                { title: '#', field: 'id', width: 60, headerSort: true },
+                { title: 'Map Key', field: 'key_map', headerSort: true, headerFilter: 'input', width: 220 },
+                { title: 'Can #', field: 'cardcode', headerFilter: 'input' },
+                { title: 'Customer Name', field: 'cardname', headerFilter: 'input' },
+                { title: 'Warehouse', field: 'warehouse', headerFilter: 'input', width: 220 },
+                { title: 'Market', field: 'market', headerFilter: 'input', width: 120 },
+                { title: 'Item Warehouse', field: 'itemwarehouse', headerFilter: 'input', width: 120 },
+                { title: 'Address', field: 'address', headerFilter: 'input', width: 120 },
+                { title: 'Ship To Code', field: 'shiptocode', headerFilter: 'input', width: 120 },
+                {
+                    title: 'Is Active', field: 'is_active',
+                    formatter: statusBadge,
+                    headerFilter: 'list',
+                    headerFilterParams: { values: ['', 'Yes', 'No'] },
+                    width: 130,
+                    hozAlign: 'center',
+                },
+                {
+                    title: 'Action',
+                    formatter: actionButtons,
+                    hozAlign: 'center',
+                    width: 150,
+                    cellClick: async function (e, cell) {
+                        const rowData = cell.getRow().getData();
+
+                        if (e.target.classList.contains("edit-btn")) {
+                            toggleEditInputsBasedOnData(rowData);
+
+                            document.getElementById("editSupermarketId").value = rowData.id;
+                            document.getElementById("editSpmktMapKey").value = (rowData.key_map === 'NULL' ? null : rowData.key_map) ?? "";
+                            document.getElementById("editSpmktCardCode").value = (rowData.cardcode === 'NULL' ? null : rowData.cardcode) ?? "";
+                            document.getElementById("editSpmktCardName").value = (rowData.cardname === 'NULL' ? null : rowData.cardname) ?? "";
+                            document.getElementById("editSpmktWhs").value = (rowData.warehouse === 'NULL' ? null : rowData.warehouse) ?? "";
+                            document.getElementById("editSpmktMarket").value = (rowData.market === 'NULL' ? null : rowData.market) ?? "";
+                            document.getElementById("editSpmktItemWhs").value = (rowData.itemwarehouse === 'NULL' ? null : rowData.itemwarehouse) ?? "";
+                            document.getElementById("editSpmktAddress").value = (rowData.address === 'NULL' ? null : rowData.address) ?? "";
+                            document.getElementById("editSpmktShipTo").value = (rowData.shiptocode === 'NULL' ? null : rowData.shiptocode) ?? "";
+                            document.getElementById("editRowIsActive").checked = !!(rowData.is_active === true || rowData.is_active === 1 || rowData.is_active === "1");
+                            return;
+                        }
+
+                        if (e.target.classList.contains("delete-btn")) {
+                            if (!confirm(`Delete ${rowData.cardname}?`)) return;
+
+                            try {
+                                const response = await fetch(`/api/supermarket/${rowData.id}`, { method: "DELETE" });
+
+                                if (response.ok) {
+                                    showNotification("Deleted successfully.", "success");
+                                    // Refresh from the server instead of just removing the row
+                                    // locally, so the table state stays fully in sync.
+                                    await loadContent();
+                                } else {
+                                    showNotification("Failed to delete.", "error");
+                                }
+                            } catch (err) {
+                                console.error("Delete Error:", err);
+                                showNotification("Failed to delete (Server Error).", "error");
+                            }
+                        }
+                    }
+                }
+            ],
+        });
+
+        // Re-attach filter + export/print handlers each time, since the
+        // table instance is new.
+        document.getElementById('table-filter').oninput = (e) => {
+            const value = e.target.value;
+            if (value) {
+                table.setFilter([[
+                    { field: 'cardcode', type: 'like', value: value },
+                    { field: 'cardname', type: 'like', value: value },
+                ]]);
+            } else {
+                table.clearFilter();
+            }
+        };
+
+        document.getElementById('export-csv').onclick = () => table.download('csv', 'users.csv');
+        document.getElementById('export-json').onclick = () => table.download('json', 'users.json');
+        document.getElementById('print-table').onclick = () => table.print(false, true);
+    }
+
+    // ---------- Create form ----------
+    const addSupermarketForm = document.querySelector("#modal-add-supermarket form");
+    const addModalElement = document.getElementById("modal-add-supermarket");
+
+    addSupermarketForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        document.activeElement.blur();
+
+        const data = {
+            key_map: document.getElementById("spmktMapKey").value,
+            cardcode: document.getElementById("spmktCardCode").value,
+            cardname: document.getElementById("spmktCardName").value,
+            warehouse: document.getElementById("spmktWhs").value,
+            market: document.getElementById("spmktMarket").value,
+            itemwarehouse: document.getElementById("spmktItemWhs").value,
+            address: document.getElementById("spmktAddress").value,
+            shiptocode: document.getElementById("spmktShipTo").value,
+            is_active: document.getElementById("rowIsActive").checked
+        };
+
+        try {
+            const response = await fetch("/api/supermarket", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
+            await response.json();
+
+            showNotification("Supermarket created successfully!", "success");
+            closeModalAndRefresh(addModalElement, { resetForm: addSupermarketForm, refresh: loadContent });
+
+        } catch (error) {
+            console.error("Error creating supermarket:", error);
+            showNotification("Failed to create supermarket.", "error");
+        }
+    });
+
+    // ---------- Edit form ----------
+    const editSupermarketForm = document.getElementById("editSupermarketForm");
+    const editModalElement = document.getElementById("modal-edit-supermarket");
+
+    editSupermarketForm.addEventListener("submit", async function (event) {
+        event.preventDefault();
+        document.activeElement.blur();
+
+        const id = document.getElementById("editSupermarketId").value;
+        const data = {
+            key_map: document.getElementById("editSpmktMapKey").value,
+            cardcode: document.getElementById("editSpmktCardCode").value,
+            cardname: document.getElementById("editSpmktCardName").value,
+            warehouse: document.getElementById("editSpmktWhs").value,
+            market: document.getElementById("editSpmktMarket").value,
+            itemwarehouse: document.getElementById("editSpmktItemWhs").value,
+            address: document.getElementById("editSpmktAddress").value,
+            shiptocode: document.getElementById("editSpmktShipTo").value,
+            is_active: document.getElementById("editRowIsActive").checked
+        };
+
+        try {
+            const response = await fetch(`/api/supermarket/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+
+            if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
+            await response.json();
+
+            showNotification("Supermarket updated successfully!", "success");
+            closeModalAndRefresh(editModalElement, { refresh: loadContent });
+
+        } catch (error) {
+            console.error("Error updating supermarket:", error);
+            showNotification("Failed to update supermarket.", "error");
+        }
+    });
+
+    // ---------- Platform change ----------
+    document.getElementById("platform").addEventListener("change", async () => {
+        await loadContent();
+    });
+
+    // ---------- Initial load ----------
+    document.addEventListener('DOMContentLoaded', async () => {
+        await loadPlatforms();
+        await loadContent();
+    });
+})();
+</script>
+{% endblock %}

@@ -1,2 +1,2 @@
-from .user import User
-from .product import Product
+from app.models.mapping_models import MappingField, MappingProfile
+from app.models.models import SupermarketMapping, SupermarketMappingRows

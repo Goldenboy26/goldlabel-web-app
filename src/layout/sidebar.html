@@ -20,17 +20,31 @@
                 aria-label="Main navigation"
                 data-accordion="false"
                 id="navigation">
-                <li class="nav-item">
-                    <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}">
-                        <i class="nav-icon bi bi-speedometer"></i>
-                        <p>Dashboard</p>
-                    </a>
-                </li>
+<!--                <li class="nav-item">-->
+<!--                    <a href="{{ url_for('dashboard') }}" class="nav-link {% if request.url.path == '/dashboard' %}active{% endif %}">-->
+<!--                        <i class="nav-icon bi bi-speedometer"></i>-->
+<!--                        <p>Dashboard</p>-->
+<!--                    </a>-->
+<!--                </li>-->
 
                 <li class="nav-item">
                     <a href="{{ url_for('converter') }}" class="nav-link {% if request.url.path == '/converter' %}active{% endif %}">
                         <i class="nav-icon bi bi-speedometer"></i>
                         <p>Converter</p>
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a href="{{ url_for('mapping') }}" class="nav-link {% if request.url.path == '/mapping' %}active{% endif %}">
+                        <i class="nav-icon bi bi-speedometer"></i>
+                        <p>Header Mapping</p>
+                    </a>
+                </li>
+
+                <li class="nav-item">
+                    <a href="{{ url_for('row-mapping') }}" class="nav-link {% if request.url.path == '/row-mapping' %}active{% endif %}">
+                        <i class="nav-icon bi bi-speedometer"></i>
+                        <p>Row Mapping</p>
                     </a>
                 </li>
             </ul>
