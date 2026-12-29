@@ -16,6 +16,26 @@ def get_price_rows(market: str):
                 .order_by(SupermarketMappingRows.updated_at.desc())
                 .all()
             )
+
+        # row.ItemName: row.ItemCode
+        # for row in (
+        #     db.query(OITM.ItemCode, OITM.ItemName)
+        #     .join(ITM1, OITM.ItemCode == ITM1.ItemCode)
+        #     .join(OPLN, ITM1.PriceList == OPLN.ListNum)
+        #     .filter(
+        #         OITM.SellItem == 'Y',
+        #         ITM1.Price != 0,
+        #         OPLN.ListName.in_([
+        #             'TIKTOK PRICE A',
+        #             'TIKTOK PRICE B',
+        #             'E-COMMERCE PRICE A',
+        #             'E-COMMERCE PRICE B',
+        #             'ONLINE PRICE A'
+        #         ])
+        #     )
+        #     .all()
+        # )
+        # if row.ItemName
     except OperationalError:
         raise HTTPException(status_code=500, detail="Database is unreachable")
 

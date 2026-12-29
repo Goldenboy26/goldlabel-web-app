@@ -94,7 +94,8 @@ def check():
 async def upload_file(
         request: Request,
         platform: str = Form(...),
-        files: List[UploadFile] = File(...)
+        files: List[UploadFile] = File(...),
+        db: Session = Depends(get_db)
 ):
     try:
         converted_results = []
@@ -104,11 +105,11 @@ async def upload_file(
                 continue
 
             if platform == "tiktok":
-                status, message, content = await audited_converter(request, platform, tiktok_excel_to_xml)(file)
+                status, message, content = await tiktok_excel_to_xml(file, db_session=db)
             elif platform == "lazada":
-                status, message, content = await audited_converter(request, platform, lazada_to_xml)(file)
+                status, message, content = await lazada_to_xml(file, db_session=db)
             elif platform == "shopee":
-                status, message, content = await audited_converter(request, platform, shopee_to_xml)(file)
+                status, message, content = await shopee_to_xml(file, db_session=db)
             elif platform == "super_8":
                 status, message, content = await audited_converter(request, platform, super8_xml)(file)
             elif platform == "puregold_v1":
